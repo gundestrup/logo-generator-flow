@@ -17,7 +17,7 @@
     "lint:dom": "node scripts/check-dom-refs.mjs"
   },
   "devDependencies": {
-    "@alpinejs/csp": "3.17.5",
+    "@alpinejs/csp": "3.17.6",
     "@biomejs/biome": "2.6.9",
     "bulma": "1.0.4",
     "prettier": "3.10.1"
