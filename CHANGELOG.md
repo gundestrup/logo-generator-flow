@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   container) for the December `net/http`, HTTP/2, and `encoding/json`
   advisories.
 
+### Fixed
+
+- CI: Go/Node job images now pull the same digest-pinned official images
+  through the AWS public mirror, and the Semgrep job installs the pinned
+  release through `pipx`, avoiding anonymous Docker Hub auth/rate-limit
+  failures.
+
 ### Changed
 
 - npm dev-deps: `prettier` 3.9.10 → 3.10.1, `@biomejs/biome` 2.6.6 →

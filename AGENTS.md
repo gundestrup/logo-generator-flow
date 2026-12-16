@@ -53,9 +53,11 @@ parseColor, slot unmarshalers and recolorSVG.
 - `hooks/pre-push`: `make check`, `frontend-check`, `semgrep`, `vuln-check`.
 - `SKIP_HOOKS=1` and `SEMGREP_SKIP=1` are the documented escape hatches.
 - CI (`.github/workflows/ci.yml`): all actions pinned to commit SHAs,
-  containers digest-pinned (`golang:1.27.5-trixie`, `node:26.12.1`,
-  `semgrep:1.181.0`). govulncheck is a hard gate. SonarCloud runs only when
-  `SONAR_TOKEN` is set (Dependabot PRs need a Dependabot-scope secret).
+  containers digest-pinned through the AWS public mirror
+  (`golang:1.27.5-trixie`, `node:26.12.1`); Semgrep runs via pinned
+  `pipx install semgrep==1.181.0`. govulncheck is a hard gate. SonarCloud
+  runs only when `SONAR_TOKEN` is set (Dependabot PRs need a
+  Dependabot-scope secret).
 
 ## Conventions
 
