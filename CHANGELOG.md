@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Build toolchain bumped to Go 1.27.5 (`go.mod` and the digest-pinned CI
+  container) for the December `net/http`, HTTP/2, and `encoding/json`
+  advisories.
+
 ### Changed
 
 - npm dev-deps: `prettier` 3.9.10 → 3.10.1, `@biomejs/biome` 2.6.6 →
