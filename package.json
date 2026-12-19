@@ -20,6 +20,6 @@
     "@alpinejs/csp": "3.17.6",
     "@biomejs/biome": "2.6.9",
     "bulma": "1.0.4",
-    "prettier": "3.10.1"
+    "prettier": "3.10.2"
   }
 }
