@@ -235,103 +235,120 @@ var pathArgs = map[byte]int{'M': 2, 'L': 2, 'H': 1, 'V': 1, 'C': 6, 'S': 4, 'Q':
 // pathBox is the exact bounding box of path data. Like a renderer, it uses
 // everything up to the first error.
 func pathBox(d string) box {
-	var (
-		b          box
-		cur, start point
-		ctrl       point // last control point, for S and T
-		prev       byte  // previous command, upper case
-	)
+	var p pen
 	l := lexer{d}
 	for {
 		l.skip()
 		if l.s == "" {
-			return b
+			return p.box
 		}
 		letter := l.s[0]
 		cmd := letter &^ 0x20
-		n, ok := pathArgs[cmd]
-		if !ok || (prev == 0 && cmd != 'M') {
-			return b
+		if _, ok := pathArgs[cmd]; !ok || (p.prev == 0 && cmd != 'M') {
+			return p.box
 		}
 		l.s = l.s[1:]
-		for first := true; ; first = false {
-			var a [7]float64
-			rest := l.s
-			for i := range n {
-				if cmd == 'A' && (i == 3 || i == 4) {
-					a[i], ok = l.flag()
-				} else {
-					a[i], ok = l.number()
-				}
-				if !ok {
-					break
-				}
-			}
-			if !ok {
-				if first {
-					return b
-				}
-				l.s = rest // not another argument set: the next command
+		a, ok := l.args(cmd)
+		if !ok {
+			return p.box
+		}
+		p.draw(cmd, letter != cmd, a)
+		if cmd == 'M' {
+			p.start = p.cur
+			cmd = 'L' // further pairs are lines
+		}
+		// More argument sets repeat the command.
+		for pathArgs[cmd] > 0 {
+			if a, ok = l.args(cmd); !ok {
 				break
 			}
-			var o point
-			if letter != cmd {
-				o = cur
-			}
-			at := func(i int) point { return point{o.x + a[i], o.y + a[i+1]} }
-			// S and T mirror the last control point of a command of their kind.
-			mirror := func(kinds string) point {
-				if strings.IndexByte(kinds, prev) < 0 {
-					return cur
-				}
-				return point{2*cur.x - ctrl.x, 2*cur.y - ctrl.y}
-			}
-			from := cur
-			switch cmd {
-			case 'M':
-				cur = at(0)
-				if first {
-					start = cur
-				} else {
-					b.add(from, cur) // further pairs are lines
-				}
-			case 'Z':
-				cur = start
-				b.add(from, cur)
-			case 'L':
-				cur = at(0)
-				b.add(from, cur)
-			case 'H':
-				cur.x = o.x + a[0]
-				b.add(from, cur)
-			case 'V':
-				cur.y = o.y + a[0]
-				b.add(from, cur)
-			case 'C':
-				ctrl, cur = at(2), at(4)
-				b.addCubic(from, at(0), ctrl, cur)
-			case 'S':
-				c1 := mirror("CS")
-				ctrl, cur = at(0), at(2)
-				b.addCubic(from, c1, ctrl, cur)
-			case 'Q', 'T':
-				if cmd == 'Q' {
-					ctrl, cur = at(0), at(2)
-				} else {
-					ctrl, cur = mirror("QT"), at(0)
-				}
-				// The same curve as a cubic.
-				b.addCubic(from, lerp(from, ctrl, 2./3), lerp(cur, ctrl, 2./3), cur)
-			case 'A':
-				cur = at(5)
-				b.addArc(from, a[0], a[1], a[2], a[3] == 1, a[4] == 1, cur)
-			}
-			prev = cmd
-			if n == 0 {
-				break
-			}
+			p.draw(cmd, letter&0x20 != 0, a)
 		}
 	}
+}
+
+// args reads one set of arguments for cmd, or nothing if it is incomplete.
+func (l *lexer) args(cmd byte) (a [7]float64, ok bool) {
+	rest := l.s
+	for i := range pathArgs[cmd] {
+		if cmd == 'A' && (i == 3 || i == 4) {
+			a[i], ok = l.flag()
+		} else {
+			a[i], ok = l.number()
+		}
+		if !ok {
+			l.s = rest
+			return a, false
+		}
+	}
+	return a, true
+}
+
+// pen follows path commands and boxes what they draw.
+type pen struct {
+	box        box
+	cur, start point
+	ctrl       point // last control point, for S and T
+	prev       byte  // previous command, upper case; 0 before the first
+}
+
+// draw runs one upper-case command with one set of arguments.
+func (p *pen) draw(cmd byte, relative bool, a [7]float64) {
+	var o point
+	if relative {
+		o = p.cur
+	}
+	at := func(i int) point { return point{o.x + a[i], o.y + a[i+1]} }
+	from := p.cur
+	switch cmd {
+	case 'M':
+		p.cur = at(0)
+	case 'Z':
+		p.lineTo(p.start)
+	case 'L':
+		p.lineTo(at(0))
+	case 'H':
+		p.lineTo(point{o.x + a[0], from.y})
+	case 'V':
+		p.lineTo(point{from.x, o.y + a[0]})
+	case 'C':
+		p.cubicTo(at(0), at(2), at(4))
+	case 'S':
+		p.cubicTo(p.mirror('C', 'S'), at(0), at(2))
+	case 'Q':
+		p.quadTo(at(0), at(2))
+	case 'T':
+		p.quadTo(p.mirror('Q', 'T'), at(0))
+	case 'A':
+		p.cur = at(5)
+		p.box.addArc(from, a[0], a[1], a[2], a[3] == 1, a[4] == 1, p.cur)
+	}
+	p.prev = cmd
+}
+
+// mirror reflects the last control point if the previous command was one of
+// the given kinds; otherwise the control point is the current point.
+func (p *pen) mirror(kind, smooth byte) point {
+	if p.prev != kind && p.prev != smooth {
+		return p.cur
+	}
+	return point{2*p.cur.x - p.ctrl.x, 2*p.cur.y - p.ctrl.y}
+}
+
+func (p *pen) lineTo(to point) {
+	p.box.add(p.cur, to)
+	p.cur = to
+}
+
+func (p *pen) cubicTo(c1, c2, to point) {
+	p.box.addCubic(p.cur, c1, c2, to)
+	p.ctrl, p.cur = c2, to
+}
+
+// quadTo adds a quadratic curve as the same curve in cubic form.
+func (p *pen) quadTo(c, to point) {
+	p.box.addCubic(p.cur, lerp(p.cur, c, 2./3), lerp(to, c, 2./3), to)
+	p.ctrl, p.cur = c, to
 }
 
 func lerp(p, q point, t float64) point {
