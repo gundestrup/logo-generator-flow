@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - Binaries for macOS, Linux and Windows (`amd64` and `arm64`). Pushing a `v*`
@@ -44,8 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and compact numbers such as `.5` are read correctly.
 - Editor: a mapped figure passes its own `transform` on to the `<image>` that
   replaces it.
-- `-h` lists the flags and exits 0 instead of failing with `flag: help
-requested`.
+- `-h` lists the flags and exits 0. It used to fail with an error.
 - Without a `configs/` folder the error now says where to run the program or
   to use `-configs`.
 - SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
