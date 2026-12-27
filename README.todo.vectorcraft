@@ -6,8 +6,8 @@
 >
 > Status: **not implemented, no longer blocked.** Analysed 2026-11-12 with
 > VectorCraft 0.23.0. Reviewed 2026-12-27: `vectorcraft-cli` is installed and
-> the export was verified (§7). Do `README.todo.xmlparse.md` first; it moves
-> the fill code to a package that `internal/render` can import.
+> the export was verified (§7). The fill code is now in `internal/svgtpl`,
+> which `internal/render` can import.
 
 ---
 
@@ -86,9 +86,9 @@ Element **names survive export as SVG `id`s** (already proven:
 
 | Machinery | Location | Reuse |
 | --------- | -------- | ----- |
-| `templateFill(svg, mapping, fps)` | `internal/server/server.go` | figures → `<image href="{{slot}}">` at bbox; `<text>` → slots distributed over tspans. **The whole slot-injection step is done.** |
-| `analyzeTemplate(svg)` | `internal/server/server.go` | inventories `id`'d elements + bboxes → powers auto-mapping |
-| `templateFillValidate` | `internal/server/server.go` | mapping validation (`textN`/`imageN` keys) |
+| `svgtpl.Fill(svg, mapping, fps)` | `internal/svgtpl/svgtpl.go` | figures → `<image href="{{slot}}">` at bbox; `<text>` → slots distributed over tspans. **The whole slot-injection step is done.** |
+| `svgtpl.Analyze(svg)` | `internal/svgtpl/svgtpl.go` | inventories `id`'d elements + bboxes → powers auto-mapping; malformed SVG is an error |
+| `svgtpl.ValidateMapping` | `internal/svgtpl/svgtpl.go` | mapping validation (`textN`/`imageN` keys) |
 | `toolPath`, `run` | `internal/render/render.go` | external-binary plumbing (resvg/cwebp/avifenc pattern) |
 | `ToolConfig` struct | `internal/config/config.go` | add `vectorcraft` path field |
 | Fake-tool test stubs | `render_test.go` etc. | convention: stub binary writes canned output |
@@ -98,7 +98,7 @@ Element **names survive export as SVG `id`s** (already proven:
 | Option | Cost | Verdict |
 | ------ | ---- | ------- |
 | **A. Go importer** (`.vectorcraft` → slotted SVG natively) | ~400–600 LoC for *this* subset; but silent-fidelity risk on every new format feature; we own VectorCraft's export job | Only if a dependency-free binary matters |
-| **B. `vectorcraft-cli` shell-out** ← **recommended** | ~140 LoC + tests; reuses `toolPath`/`run`/`templateFill`; VectorCraft's own fidelity | **Do this** |
+| **B. `vectorcraft-cli` shell-out** ← **recommended** | ~140 LoC + tests; reuses `toolPath`/`run`/`svgtpl.Fill`; VectorCraft's own fidelity | **Do this** |
 | **C. `make` step** (export + fill offline, commit slotted SVG) | least code; but keeps dual-source drift risk | Fallback if CLI unavailable |
 
 ## 5. Recommended design (Option B)
@@ -110,8 +110,8 @@ configs/x.json template="…/*.vectorcraft"
 resolveTemplate()                       ← NEW
   1. suffix .vectorcraft? → export via vectorcraft-cli → temp SVG
      (else: read template as today)
-  2. analyzeTemplate(svg) → find slot elements
-  3. derive mapping (see §6) → templateFill(svg, mapping)
+  2. svgtpl.Analyze(svg) → find slot elements
+  3. derive mapping (see §6) → svgtpl.Fill(svg, mapping)
         │
         ▼   identical slotted-SVG intermediate
 existing merge (styledText, data-URIs) → resvg → PNG/WebP/AVIF/JPEG
@@ -139,14 +139,14 @@ func resolveTemplate(c Config) ([]byte, error) {
     }
     svg, err := exportVectorcraft(toolPath(c.Tools.Vectorcraft, "vectorcraft-cli"), c.Template)
     if err != nil { return nil, err }
-    return templateFill(svg, slotMapping(svg, c))
+    return svgtpl.Fill(svg, slotMapping(svg, c))
 }
 
 // exportVectorcraft mirrors svgToPNG: build args, run(), wrap error.
 // args: --safe-mode convert <in.vectorcraft> <out.svg>
 
 // slotMapping: names in the slots layer equal slot names → {name: name};
-// otherwise fall back to c.Slots (optional config map) or analyzeTemplate
+// otherwise fall back to c.Slots (optional config map) or svgtpl.Analyze
 // candidates for the editor's "map template" flow.
 ```
 
@@ -162,7 +162,8 @@ slot names** (`text1`…`text6`, `image1`…`image6`). Then:
 
 - Mapping is `{name: name}` — **zero config fields**, self-documenting in
   the VectorCraft layers panel
-- `analyzeTemplate` restricts candidates to `<g id="UI_change">` children →
+- `svgtpl.Analyze` must restrict candidates to `<g id="UI_change">` children
+  (not implemented: it lists elements of all groups) →
   no artwork paths with stray `id`s can be picked up accidentally
 - Validation errors become crisp: "template has no `UI change` layer" /
   "element `image3` named but missing"
@@ -173,7 +174,7 @@ map — the layer convention just removes the need.
 
 Bonus trick for text: a VectorCraft text object may literally contain
 `{{text1}}` — exported SVG then needs **no fill pass at all** for text
-(`templateFill` still required to turn figure rects into `<image>`).
+(`svgtpl.Fill` still required to turn figure rects into `<image>`).
 
 ## 7. Verification results (2026-12-27)
 
@@ -184,7 +185,7 @@ Bonus trick for text: a VectorCraft text object may literally contain
 2. **Ids survive** by default: `Center`, `TopLeft`, `TopRight`, `LowerLeft`,
    `LowerRight`, `name`, `TagLine`, `github-path`. The layer `UI change`
    becomes `id="UI_change" data-name="UI change"`. The domain text has no id.
-3. **`templateFill` works on the export unchanged.** Rendered with a real
+3. **`svgtpl.Fill` works on the export unchanged.** Rendered with a real
    config, the geometry matches `assets/templates/borg-collective.svg`.
    Letter-spaced centred text sits 1–1.5 px further right, because the CLI now
    writes an `x` offset for the letter spacing. Outputs of existing sites will
@@ -195,12 +196,12 @@ Bonus trick for text: a VectorCraft text object may literally contain
 ## 8. Implementation checklist
 
 - [x] `vectorcraft-cli` available; syntax verified (§7.1)
-- [ ] fill code moved out of `internal/server` (`README.todo.xmlparse.md`)
+- [x] fill code moved out of `internal/server` to `internal/svgtpl`
 - [ ] `ToolConfig.Vectorcraft` + `toolPath` entry; error message mirrors
       `missing tool(s)` convention (README: `brew install …`)
 - [ ] `vectorcraft.go`: `resolveTemplate`, `exportVectorcraft`, `slotMapping`
 - [ ] render path calls `resolveTemplate` for both CLI and `-ui` editor
-- [x] `templateFill` reuse — exported `id` attrs match (§7.2)
+- [x] `svgtpl.Fill` reuse — exported `id` attrs match (§7.2)
 - [ ] fail on a non-empty `warnings` array in the CLI's JSON output
 - [ ] tests: fake `vectorcraft-cli` stub writing canned SVG; mapping tests
       for name==slot convention + `slots` map + missing-layer error

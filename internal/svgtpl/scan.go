@@ -43,6 +43,7 @@ func (s span) selfClosing() bool { return s.openEnd == s.end }
 type frame struct {
 	name     xml.Name
 	span     span
+	ctm      matrix
 	hidden   bool // descendants are not mappable and their text is not shown
 	el       int  // index of the mappable element opened here, or -1
 	tspan    bool
@@ -147,7 +148,7 @@ func (s *scanner) open(t xml.StartElement, start, end int) error {
 			attrs[a.Name.Local] = a.Value
 		}
 	}
-	f := frame{name: t.Name, span: span{start: start, openEnd: end}, el: -1}
+	f := frame{name: t.Name, span: span{start: start, openEnd: end}, ctm: parseTransform(attrs["transform"]), el: -1}
 	if len(s.stack) == 0 {
 		if s.rooted || t.Name.Local != "svg" {
 			return s.errorf("<%s> where a single <svg> root element is expected", tagName(t.Name))
@@ -158,6 +159,7 @@ func (s *scanner) open(t xml.StartElement, start, end int) error {
 		}
 	} else {
 		parent := s.stack[len(s.stack)-1]
+		f.ctm = parent.ctm.mul(f.ctm)
 		// Nothing below a mappable element is mappable: replacing both would
 		// make the edits overlap.
 		f.hidden = parent.hidden || (parent.el >= 0 && parent.el != s.text) || hiddenTags[tag]
@@ -180,7 +182,7 @@ func (s *scanner) open(t xml.StartElement, start, end int) error {
 		}
 	case mappableTags[tag]:
 		f.el = len(s.els)
-		e := Element{ID: attrs["id"], Tag: tag, Ord: f.el, attrs: attrs}
+		e := Element{ID: attrs["id"], Tag: tag, Ord: f.el, attrs: attrs, ctm: f.ctm}
 		if tag == "text" {
 			s.text = f.el
 			s.label.Reset()

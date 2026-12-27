@@ -51,6 +51,11 @@ mapped ones.
   parse again; `FuzzAnalyzeFill` checks this. Elements inside a mappable
   element are never listed, so edits cannot overlap.
 - Slots go to the innermost tspans in order. Text outside them stays.
+- `geom.go` computes two boxes. `X`/`Y`/`W`/`H` is the outline the editor
+  draws, with all transforms applied. `local` is the box before them: the
+  `<image>` stays in the same group and takes over the figure's `transform`.
+  Never mix them up.
+- Boxes must not need `resvg`; the editor works without it.
 
 ## Verify
 

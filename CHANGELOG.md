@@ -35,6 +35,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Editor: outlines are right for templates with single-quoted attributes or a
   `>` inside an attribute. `<polyline>` can be mapped. Shapes in `<clipPath>`,
   `<symbol>`, `<mask>`, `<pattern>`, `<marker>` or CDATA are no longer listed.
+- Editor: outlines follow the transforms of an element and its groups. Path
+  boxes are exact for every command, relative ones, curves and arcs included,
+  and compact numbers such as `.5` are read correctly.
+- Editor: a mapped figure passes its own `transform` on to the `<image>` that
+  replaces it.
 - SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
   rules. Embedding was skipped unless a raster format was also requested.
 - Editor: applying a text edit no longer adds `"color": "#ffffff"` to a slot

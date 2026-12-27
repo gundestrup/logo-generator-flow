@@ -23,6 +23,7 @@ line</text></svg>`,
 		`<svg><g transform="rotate(30) scale(-1 .5)"><path transform="skewX(9)" d="m.5.5h9v-9a3 2 10 013 3c1 1 2 2 3 3sq1-1 2 0t4 4z"/></g></svg>`,
 		`<svg><rect id="a"/><circle id="a"/><rect id="auto-3"/><rect/></svg>`,
 		`<!DOCTYPE svg [<!ENTITY n "x">]><svg id='&n;'><polyline id='&lt;"' points="-1-2 3 4"/></svg>`,
+		`<svg><text id=""A=""/></svg>`,
 		`garbage`, `<`, `<svg>`, `{{`, `<text>`,
 	} {
 		f.Add(s)

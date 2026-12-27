@@ -7,12 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"fmt"
-	"math"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"example.com/logo-generator/internal/config"
 )
@@ -24,23 +21,26 @@ import (
 // changed since the map modal scanned it — ordinals are only valid for the
 // file they were scanned from.
 type Element struct {
-	ID   string  `json:"id"`
-	Tag  string  `json:"tag"`
-	Slot string  `json:"slot,omitempty"`
-	Ord  int     `json:"ord"`
-	Fp   string  `json:"fp,omitempty"`
-	Text string  `json:"text,omitempty"`
-	X    float64 `json:"x"`
-	Y    float64 `json:"y"`
-	W    float64 `json:"w"`
-	H    float64 `json:"h"`
+	ID   string `json:"id"`
+	Tag  string `json:"tag"`
+	Slot string `json:"slot,omitempty"`
+	Ord  int    `json:"ord"`
+	Fp   string `json:"fp,omitempty"`
+	Text string `json:"text,omitempty"`
+	// The outline as drawn, in viewBox coordinates: all transforms applied.
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+	W float64 `json:"w"`
+	H float64 `json:"h"`
 
 	span     span
 	tspans   []span // the tspans that hold no other tspan, in order
 	attrs    map[string]string
 	fontSize string
 	anchor   string
-	auto     bool // ID is synthetic
+	auto     bool   // ID is synthetic
+	ctm      matrix // the transforms of the element and its ancestors
+	local    box    // before those transforms
 }
 
 // Analysis is what Analyze found in a template.
@@ -49,15 +49,9 @@ type Analysis struct {
 	ViewBox  []string // the four viewBox values, or empty
 }
 
-var (
-	tplNumRe   = regexp.MustCompile(`-?\d+\.?\d*`)
-	tplXYRe    = regexp.MustCompile(`matrix\(1 0 0 1 (-?\d+\.?\d*) (-?\d+\.?\d*)\)`)
-	tplTransRe = regexp.MustCompile(
-		`translate\(\s*(-?\d+\.?\d*)[\s,]+(-?\d+\.?\d*)`)
-	// tplAttrRe matches one attribute of an open tag. It is exact only
-	// because the tag has been parsed as XML before.
-	tplAttrRe = regexp.MustCompile(`\s*([^\s=]+)\s*=\s*("[^"]*"|'[^']*')`)
-)
+// tplAttrRe matches one attribute of an open tag. It is exact only because the
+// tag has been parsed as XML before.
+var tplAttrRe = regexp.MustCompile(`\s*([^\s=]+)\s*=\s*("[^"]*"|'[^']*')`)
 
 // tplFingerprint hashes an element's identity — tag + whitespace-normalized
 // open tag + text content — so Fill can tell "same element" from
@@ -96,81 +90,10 @@ func Analyze(svg string) (Analysis, error) {
 		if p := config.Placeholder.FindStringSubmatch(content); p != nil {
 			e.Slot = p[1]
 		}
-		tplBBox(e)
+		e.local = e.localBox()
+		e.X, e.Y, e.W, e.H = e.ctm.outline(e.local).xywh()
 	}
 	return Analysis{Elements: s.els, ViewBox: s.viewBox}, nil
-}
-
-// tplBBox fills e's bounding box according to its tag kind.
-func tplBBox(e *Element) {
-	attrs := func(name string) float64 { return atof(e.attrs[name]) }
-	switch e.Tag {
-	case "path", "polygon", "polyline":
-		coordPairBBox(e)
-	case "text":
-		textBBox(e)
-	case "circle":
-		e.X, e.Y = attrs("cx")-attrs("r"), attrs("cy")-attrs("r")
-		e.W, e.H = 2*attrs("r"), 2*attrs("r")
-	case "ellipse":
-		e.X, e.Y = attrs("cx")-attrs("rx"), attrs("cy")-attrs("ry")
-		e.W, e.H = 2*attrs("rx"), 2*attrs("ry")
-	case "line":
-		e.X, e.W = min(attrs("x1"), attrs("x2")), max(math.Abs(attrs("x2")-attrs("x1")), 1)
-		e.Y, e.H = min(attrs("y1"), attrs("y2")), max(math.Abs(attrs("y2")-attrs("y1")), 1)
-	default:
-		e.X, e.Y, e.W, e.H = attrs("x"), attrs("y"), attrs("width"), attrs("height")
-	}
-}
-
-// coordPairBBox boxes a path/polygon as min/max over coordinate pairs.
-func coordPairBBox(e *Element) {
-	data := e.attrs["points"]
-	if e.Tag == "path" {
-		data = e.attrs["d"]
-	}
-	nums := tplNumRe.FindAllString(data, -1)
-	for i := 0; i+1 < len(nums); i += 2 {
-		x, y := atof(nums[i]), atof(nums[i+1])
-		if e.W == 0 && e.H == 0 && i == 0 {
-			e.X, e.Y = x, y
-		}
-		e.X, e.Y = min(e.X, x), min(e.Y, y)
-		e.W, e.H = max(e.W, x), max(e.H, y)
-	}
-	e.W, e.H = e.W-e.X, e.H-e.Y
-}
-
-// textBBox estimates a <text> box (no renderer exists): position from
-// matrix()/translate()/x y attrs, size from font-size x text length. The
-// y attr is the baseline, so the box extends above it.
-func textBBox(e *Element) {
-	if t := tplXYRe.FindStringSubmatch(e.attrs["transform"]); t != nil {
-		e.X, e.Y = atof(t[1]), atof(t[2])
-	} else if t := tplTransRe.FindStringSubmatch(e.attrs["transform"]); t != nil {
-		e.X, e.Y = atof(t[1]), atof(t[2])
-	} else {
-		e.X, e.Y = atof(e.attrs["x"]), atof(e.attrs["y"])
-	}
-	size := 24.0
-	if n := tplNumRe.FindString(e.fontSize); n != "" {
-		size = atof(n)
-	}
-	e.W = float64(utf8.RuneCountInString(e.Text)) * size * 0.6
-	e.W = max(e.W, size)
-	e.H = size * 1.2
-	switch e.anchor {
-	case "middle":
-		e.X -= e.W / 2
-	case "end":
-		e.X -= e.W
-	}
-	e.Y -= size * 0.9
-}
-
-func atof(s string) float64 {
-	f, _ := strconv.ParseFloat(s, 64)
-	return f
 }
 
 // edit replaces svg[start:end] with text.
@@ -234,10 +157,17 @@ func Fill(svg string, mapping, fps map[string]string) (string, error) {
 	return out.String(), nil
 }
 
-// imageTag is the <image> that takes the place of figure e.
+// imageTag is the <image> that takes the place of figure e. It stays in the
+// same parent group and takes over the element's own transform, so it needs
+// the box from before the transforms.
 func imageTag(e Element, slot string) string {
-	return fmt.Sprintf(`<image id="%s" href="{{%s}}" x="%v" y="%v" width="%v" height="%v" preserveAspectRatio="xMidYMid meet"/>`,
-		escape(e.ID), slot, e.X, e.Y, e.W, e.H)
+	transform := ""
+	if t := e.attrs["transform"]; t != "" {
+		transform = ` transform="` + escape(t) + `"`
+	}
+	x, y, w, h := e.local.xywh()
+	return fmt.Sprintf(`<image id="%s" href="{{%s}}" x="%v" y="%v" width="%v" height="%v"%s preserveAspectRatio="xMidYMid meet"/>`,
+		escape(e.ID), slot, x, y, w, h, transform)
 }
 
 // fillText distributes slots over the tspans of a <text> in slot order, so
@@ -290,13 +220,19 @@ func reopen(tag, id string) string {
 	if id == "" {
 		return tag
 	}
+	attr := ` id="` + escape(id) + `"`
+	replaced := false
 	tag = tplAttrRe.ReplaceAllStringFunc(tag, func(a string) string {
-		if tplAttrRe.FindStringSubmatch(a)[1] == "id" {
-			return ""
+		if tplAttrRe.FindStringSubmatch(a)[1] != "id" {
+			return a
 		}
-		return a
+		replaced = true
+		return attr
 	})
-	return strings.TrimSuffix(tag, ">") + ` id="` + escape(id) + `">`
+	if replaced {
+		return tag
+	}
+	return strings.TrimSuffix(tag, ">") + attr + ">"
 }
 
 // escape makes s safe inside a double-quoted attribute.

@@ -91,7 +91,7 @@ func TestFill(t *testing.T) {
 		{
 			"an empty id is replaced",
 			`<svg><text id="" aria-label=' id="" '>x</text></svg>`,
-			`<svg><text aria-label=' id="" ' id="auto-0">{{text1}}</text></svg>`,
+			`<svg><text id="auto-0" aria-label=' id="" '>{{text1}}</text></svg>`,
 			map[string]string{"text1": "auto-0"},
 		},
 		{
