@@ -640,9 +640,14 @@ func (h *handler) tplAnalyze(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, err)
 		return
 	}
+	doc, err := svgtpl.Analyze(string(b))
+	if err != nil {
+		jsonErr(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"elements": svgtpl.Analyze(string(b)),
-		"viewBox":  svgtpl.ViewBox(string(b)),
+		"elements": doc.Elements,
+		"viewBox":  doc.ViewBox,
 		"svg":      string(b),
 	})
 }

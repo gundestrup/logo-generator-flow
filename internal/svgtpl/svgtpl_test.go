@@ -7,7 +7,7 @@ import (
 
 func TestAnalyzeTemplate(t *testing.T) {
 	svg := `<svg><g><path id="Box" d="M10 20 L60 20 C65 20 70 25 70 30 L70 80 L10 80 Z"/><text id="Lbl" transform="matrix(1 0 0 1 100 200)"><tspan>x</tspan></text><path d="M0 0"/></g></svg>`
-	els := Analyze(svg)
+	els := elements(t, svg)
 	if len(els) != 3 {
 		t.Fatalf("elements = %+v", els)
 	}
@@ -48,7 +48,7 @@ func TestTemplateFill(t *testing.T) {
 
 func TestTemplateFillAuto(t *testing.T) {
 	svg := `<svg><rect x="1" y="2" width="30" height="40" fill="#000"/><text x="10" y="50"><tspan class="a">one</tspan><tspan class="b">two</tspan></text><text x="10" y="90">plain</text></svg>`
-	els := Analyze(svg)
+	els := elements(t, svg)
 	fps := map[string]string{}
 	for _, e := range els {
 		fps[e.ID] = e.Fp
@@ -76,7 +76,7 @@ func TestTemplateFillAuto(t *testing.T) {
 		}
 	}
 	// Re-analysis of the filled file sees real ids + slots — no autos left.
-	els2 := Analyze(out)
+	els2 := elements(t, out)
 	for _, e := range els2 {
 		if strings.HasPrefix(e.ID, "auto-") && e.Fp != els[e.Ord].Fp && e.Slot == "" {
 			t.Fatalf("unexpected auto remnant %+v", e)
@@ -92,7 +92,7 @@ func TestTemplateFillAuto(t *testing.T) {
 
 func TestTemplateFillShapes(t *testing.T) {
 	svg := `<svg><circle cx="760" cy="600" r="120" stroke="#fff" stroke-width="14"/><polygon points="0,0 10,0 10,20"/><line x1="1" y1="1" x2="50" y2="1"/></svg>`
-	els := Analyze(svg)
+	els := elements(t, svg)
 	if len(els) != 3 {
 		t.Fatalf("elements = %+v", els)
 	}
@@ -140,7 +140,7 @@ const realWorldTemplate = `<?xml version="1.0" encoding="UTF-8"?>
 </svg>`
 
 func TestAnalyzeRealWorld(t *testing.T) {
-	els := Analyze(realWorldTemplate)
+	els := elements(t, realWorldTemplate)
 	byID := map[string]Element{}
 	for _, e := range els {
 		byID[e.ID] = e
@@ -169,10 +169,20 @@ func TestAnalyzeRealWorld(t *testing.T) {
 	if !ok || multi.Tag != "text" || multi.Text != "Multi line" {
 		t.Fatalf("multi-line text = %+v", multi)
 	}
-	// entity text: &amp; is counted as one char for the estimate.
-	if e := byID["auto-11"]; e.Tag != "text" || e.Text != "plainxtext" {
+	// entity text: &amp; decodes to one character.
+	if e := byID["auto-11"]; e.Tag != "text" || e.Text != "plain&text" {
 		t.Fatalf("entity text = %+v", e)
 	}
+}
+
+// elements analyzes a template that must parse.
+func elements(t *testing.T, svg string) []Element {
+	t.Helper()
+	doc, err := Analyze(svg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc.Elements
 }
 
 func keys(m map[string]Element) []string {
@@ -185,8 +195,8 @@ func keys(m map[string]Element) []string {
 
 func TestAnalyzeCRLF(t *testing.T) {
 	crlf := strings.ReplaceAll(realWorldTemplate, "\n", "\r\n")
-	els := Analyze(crlf)
-	if len(els) != len(Analyze(realWorldTemplate)) {
+	els := elements(t, crlf)
+	if len(els) != len(elements(t, realWorldTemplate)) {
 		t.Fatalf("CRLF file: %d elements vs LF", len(els))
 	}
 }
@@ -195,14 +205,14 @@ func TestFpStableAcrossReformat(t *testing.T) {
 	// Whitespace-only edits must not invalidate a mapping fingerprint.
 	reformatted := strings.ReplaceAll(realWorldTemplate, `x="10" y="10"`, "x=\n        \"10\"\n        y=\"10\"")
 	reformatted = strings.ReplaceAll(reformatted, "Multi", "Multi")
-	a, b := Analyze(realWorldTemplate), Analyze(reformatted)
+	a, b := elements(t, realWorldTemplate), elements(t, reformatted)
 	if len(a) != len(b) || a[0].Fp != b[0].Fp {
 		t.Fatalf("fp drifted on reformat: %q vs %q", a[0].Fp, b[0].Fp)
 	}
 }
 
 func TestFillRealWorldPairedTag(t *testing.T) {
-	els := Analyze(realWorldTemplate)
+	els := elements(t, realWorldTemplate)
 	fps := map[string]string{}
 	for _, e := range els {
 		fps[e.ID] = e.Fp

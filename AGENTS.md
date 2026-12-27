@@ -62,7 +62,8 @@ avifenc or network access. `go test -race ./...` is the gate.
 `integration_test.go` (`//go:build integration`) exercises the real
 resvg/cwebp/avifenc binaries — run `make integration` when the tools are
 installed; CI runs it with a checksum-pinned resvg. `fuzz_test.go` fuzzes styledText,
-parseColor, slot unmarshalers and recolorSVG.
+parseColor, slot unmarshalers, recolorSVG and the template analyze → fill
+round trip (`internal/svgtpl`).
 
 ## Quality gates
 

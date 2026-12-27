@@ -444,6 +444,28 @@ func TestTplAnalyze(t *testing.T) {
 	}
 }
 
+func TestTplInvalidXML(t *testing.T) {
+	dir := t.TempDir()
+	tpl := filepath.Join(dir, "t.svg")
+	if err := os.WriteFile(tpl, []byte(`<svg><rect id="Box"></svg>`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &handler{configsPath: dir, outDir: dir}
+	cfg := `{"name":"s","template":"` + tpl + `","output":{"formats":["svg"]}}`
+	for target, body := range map[string]string{
+		"/api/template-analyze": cfg,
+		"/api/template-fill":    `{"config":` + cfg + `,"mapping":{"image1":"Box"}}`,
+	} {
+		w := doEdit(h, "POST", target, body)
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "template is not valid XML: line 1") {
+			t.Errorf("%s: %d %s", target, w.Code, w.Body)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "t-filled.svg")); err == nil {
+		t.Error("a rejected template must not be written")
+	}
+}
+
 func TestTplFill(t *testing.T) {
 	dir := t.TempDir()
 	tpl := filepath.Join(dir, "t.svg")

@@ -314,6 +314,37 @@ try {
   );
   await ev(`(()=>{const a=${app};a.mapOpen=false})()`);
 
+  // Templates in the temp folder: fill writes <template>-filled.svg next to it.
+  const tplPath = join(work, "t.svg");
+  const filledPath = join(work, "t-filled.svg");
+  const badPath = join(work, "bad.svg");
+  writeFileSync(
+    tplPath,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="Box" x="10" y="10" width="20" height="20"><title>t</title></rect><text id="T"/><circle id="Dot" cx="80" cy="80" r="5"/></svg>`,
+  );
+  writeFileSync(badPath, `<svg><rect id="Box"></svg>`);
+  const originalTpl = await ev(`${app}.templatePath()`);
+  await ev(
+    `(async()=>{const a=${app};await a.tplChanged(${JSON.stringify(tplPath)});await a.openMap();a.mapAssign.image1='Box';a.mapAssign.text1='T';await a.mapApply()})()`,
+  );
+  const filled = existsSync(filledPath) ? readFileSync(filledPath, "utf8") : "";
+  check(
+    "map → apply writes a filled template",
+    filled.includes('<image id="Box" href="{{image1}}"') &&
+      filled.includes('<text id="T">{{text1}}</text><circle id="Dot"') &&
+      !filled.includes("</rect>"),
+    filled,
+  );
+  const bad = await ev(
+    `(async()=>{const a=${app};await a.tplChanged(${JSON.stringify(badPath)});return {regions:a.regions,shown:document.body.innerText.includes('template is not valid XML')}})()`,
+  );
+  check(
+    "a malformed template shows an error",
+    bad?.regions === null && bad.shown,
+    JSON.stringify(bad),
+  );
+  await ev(`${app}.tplChanged(${JSON.stringify(originalTpl)})`);
+
   // -- 7. edit → apply → save ---------------------------------------------------
   // Drives the real textarea and buttons, so broken bindings fail too.
   const until = async (fn) => {

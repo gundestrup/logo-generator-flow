@@ -202,9 +202,10 @@ document.addEventListener("alpine:init", () => {
               `${unmapped} unmapped template region(s) — use map template… or the output keeps the outlines`,
               true,
             );
-        } catch {
+        } catch (e) {
           this.regions = null;
           this.drawRegions();
+          this.status(e.message, false);
         }
       } catch (e) {
         this.status(e.message, false);
@@ -603,6 +604,8 @@ document.addEventListener("alpine:init", () => {
         for (const e of d.elements) if (e.slot) this.slotMap[e.id] = e.slot;
         this.drawRegions();
       } catch (e) {
+        this.regions = null;
+        this.drawRegions();
         this.status(e.message, false);
       }
     },

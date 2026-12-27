@@ -239,7 +239,10 @@ region with its bounding box in a card below the template; assigning an
 element per slot and clicking **apply** writes
 `assets/templates/<name>-filled.svg` — figure outlines become `<image>`
 elements at their box geometry (aspect preserved via `xMidYMid meet`),
-text elements distribute assigned slots across their tspans. Path boxes
+text elements distribute assigned slots across their innermost tspans.
+Text outside those tspans stays in the file as fixed text, so delete it
+from the template if the slot should replace it. The template must be
+well-formed XML; anything else is reported with its line number. Path boxes
 are min/max over `d` coordinates — exact for absolute-coordinate
 outlines.
 

@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Editor: **map template…** reads templates as XML instead of matching
+  regular expressions. Applying a mapping no longer damages the file when a
+  figure has a child element, a `<text/>` is self-closing, tspans are nested,
+  or an earlier apply already added the id. Text outside a `<tspan>` is kept
+  as fixed text; it used to be dropped.
+- Editor: outlines are right for templates with single-quoted attributes or a
+  `>` inside an attribute. `<polyline>` can be mapped. Shapes in `<clipPath>`,
+  `<symbol>`, `<mask>`, `<pattern>`, `<marker>` or CDATA are no longer listed.
 - SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
   rules. Embedding was skipped unless a raster format was also requested.
 - Editor: applying a text edit no longer adds `"color": "#ffffff"` to a slot
@@ -42,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Editor: a template that is not well-formed XML gives an error with the line
+  number, on load and in **map template…**. `resvg` rejects such files too.
+- `make smoke` also covers applying a template mapping.
 - npm dev-deps: `prettier` 3.9.10 → 3.10.3, `@biomejs/biome` 2.6.6 →
   2.6.11 (`biome.json` `$schema` updated to match), `@alpinejs/csp`
   3.17.5 → 3.17.6.
