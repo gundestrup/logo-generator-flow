@@ -4,10 +4,15 @@ BIN := logo-generator
 
 .PHONY: all build run test test-race cover cover-check integration smoke fmt fmt-check vet lint semgrep \
 	vuln-check deps-check demo demo-media edit frontend-check version-check \
-	install-hooks quality ready clean bump
+	install-hooks quality ready clean bump dist
 
 build:
 	go build -trimpath -buildvcs=false -ldflags="$(LDFLAGS)" -o $(BIN) ./cmd/logo-generator
+
+# Release archives for all six targets in dist/, plus a smoke test of the
+# one for this machine. The release workflow runs the same target.
+dist:
+	sh scripts/package-release.sh
 
 run: build
 	./$(BIN)
@@ -116,4 +121,4 @@ ready: check frontend-check deps-check semgrep vuln-check
 
 clean:
 	rm -f $(BIN) coverage.out coverage.html
-	rm -rf output/*/
+	rm -rf output/*/ dist

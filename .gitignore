@@ -1,5 +1,6 @@
 # Build artifacts
 /logo-generator
+/dist/
 *.exe
 *.test
 *.out
