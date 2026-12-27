@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Project skills for coding agents in the tool-neutral `.agents/skills/`
+  folder: site configs, render pipeline, editor UI, and releases.
+  `.claude/skills` is a symlink to it, and `AGENTS.md` lists them.
+- Tests for the exact converter command lines, JPEG background, config
+  defaults, server path guards, `/fonts.css` and file errors.
+- `make integration` and a CI job that render through the real `resvg`,
+  `cwebp` and `avifenc`; a missing tool fails instead of skipping.
+- `make smoke` now also edits, saves, renders, duplicates, renames and
+  deletes, on a temporary copy of the config.
+
 ### Security
 
 - Build toolchain bumped to Go 1.27.5 (`go.mod` and the digest-pinned CI
@@ -15,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
+  rules. Embedding was skipped unless a raster format was also requested.
+- Editor: applying a text edit no longer adds `"color": "#ffffff"` to a slot
+  without a color, which overrode the template's text color.
+- Editor: duplicate and rename open the new config. With `?site=` in the URL
+  the editor jumped back to the original, so later edits went there.
+- The editor ships `@alpinejs/csp` 3.17.6; the vendored copy had stayed at
+  3.17.5 when `package.json` was bumped.
 - CI: Go/Node job images now pull the same digest-pinned official images
   through the AWS public mirror, and the Semgrep job installs the pinned
   release through `pipx`, avoiding anonymous Docker Hub auth/rate-limit
@@ -22,9 +42,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- npm dev-deps: `prettier` 3.9.10 → 3.10.1, `@biomejs/biome` 2.6.6 →
-  2.6.8 (`min-release-age=7` filtered `biome` 2.6.9 — eligible for the
-  next sweep).
+- npm dev-deps: `prettier` 3.9.10 → 3.10.3, `@biomejs/biome` 2.6.6 →
+  2.6.11 (`biome.json` `$schema` updated to match), `@alpinejs/csp`
+  3.17.5 → 3.17.6.
+- CI runs on pull requests and on pushes to `main`, no longer on every branch
+  push, so each pull request commit is tested once.
+- CI tools: Node image 26.12.1 → 26.15.1, `golangci-lint` 2.15.0 → 2.16.0,
+  `semgrep` 1.181.0 → 1.190.0, `govulncheck` 1.9.0 → 1.11.0 (also in the
+  `Makefile`), `golangci-lint-action` 9.3.0 → 10.0.0,
+  `sonarqube-scan-action` 8.5.1 → 9.0.0.
 
 ## [0.5.2] - 2026-11-14
 

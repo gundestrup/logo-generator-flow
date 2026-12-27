@@ -1,9 +1,11 @@
 package render
 
 import (
+	"bytes"
 	"encoding/base64"
 	"image"
 	"image/color"
+	"image/jpeg"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -555,5 +557,222 @@ func TestEmbedUsedFonts(t *testing.T) {
 	sc := []byte(`<svg xmlns="x" font-family="EmbedFam"/>`)
 	if got := embedUsedFonts(sc, c); string(got) != string(sc) {
 		t.Fatal("self-closing svg should be unchanged")
+	}
+}
+
+// TestSiteEmbedsFonts covers both paths through Site: SVG-only output must
+// carry its fonts too, and resvg must still see the SVG without the rules.
+func TestSiteEmbedsFonts(t *testing.T) {
+	dir := t.TempDir()
+	fdir := filepath.Join(dir, "fonts")
+	testutil.MustMkdir(t, fdir)
+	testutil.MakeFont(t, fdir, "used.ttf", "EmbedFam")
+	tpl := filepath.Join(dir, "t.svg")
+	testutil.WriteFile(t, tpl, `<svg xmlns="x"><text font-family="EmbedFam">{{text1}}</text></svg>`)
+
+	// Fails when any argument is a file that already has @font-face rules.
+	resvg := filepath.Join(dir, "resvg")
+	script := "#!/bin/sh\nfor last; do grep -qs -- '@font-face' \"$last\" && exit 1; done\ntouch \"$last\"\n"
+	// #nosec G306 -- fake tool script must be executable.
+	if err := os.WriteFile(resvg, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, formats := range [][]string{{"svg"}, {"svg", "png"}} {
+		t.Run(strings.Join(formats, "+"), func(t *testing.T) {
+			cfg := config.Config{
+				Template: tpl,
+				Text:     map[string]config.TextSlot{"text1": {Value: "x"}},
+				Render:   config.RenderConfig{FontsDir: fdir},
+				Tools:    config.ToolConfig{Resvg: resvg},
+			}
+			cfg.ApplyDefaults()
+			cfg.Output.Formats = formats
+			out := filepath.Join(t.TempDir(), "site")
+			if err := Site(cfg, out); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(out, "logo.svg")) // #nosec G304 -- test output in a private t.TempDir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := strings.Count(string(got), "@font-face{font-family:'EmbedFam'"); n != 1 {
+				t.Fatalf("got %d @font-face rules, want 1", n)
+			}
+		})
+	}
+}
+
+// argTool writes a stub converter that records its arguments, one per line,
+// and copies fixture to its last argument.
+func argTool(t *testing.T, dir, name, fixture string) (tool, log string) {
+	t.Helper()
+	tool, log = filepath.Join(dir, name), filepath.Join(dir, name+".args")
+	script := "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"" + log + "\"\nfor last; do :; done\ncp \"" + fixture + "\" \"$last\"\n"
+	// #nosec G306 -- fake tool script must be executable.
+	if err := os.WriteFile(tool, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return tool, log
+}
+
+// TestToolArguments locks the exact command line of every converter: the
+// other stubs accept anything, so a dropped or misspelled flag would pass.
+func TestToolArguments(t *testing.T) {
+	dir := t.TempDir()
+	fixture := filepath.Join(dir, "fixture.png")
+	writeTestPNG(t, fixture)
+	tpl := filepath.Join(dir, "t.svg")
+	testutil.WriteFile(t, tpl, `<svg><text>{{text1}}</text></svg>`)
+	resvg, resvgLog := argTool(t, dir, "resvg", fixture)
+	cwebp, cwebpLog := argTool(t, dir, "cwebp", fixture)
+	avifenc, avifLog := argTool(t, dir, "avifenc", fixture)
+
+	full := config.RenderConfig{
+		Width: 640, Height: 480, DPI: 192.5,
+		FontFamily: "Some Font", FontsDir: "fonts", FontFiles: []string{"a.ttf", "b.otf"},
+		SkipSystemFonts: true,
+		WebPQuality:     71, AVIFQuality: 62, AVIFSpeed: 3,
+	}
+	lossless := config.RenderConfig{WebPLossless: true}
+	for _, tc := range []struct {
+		name               string
+		render             config.RenderConfig
+		resvg, cwebp, avif []string // SVG, PNG, OUT stand for the site's paths
+	}{
+		{
+			"every option", full,
+			[]string{
+				"--width", "640", "--height", "480", "--dpi", "192.5", "--font-family", "Some Font",
+				"--use-fonts-dir", "fonts", "--use-font-file", "a.ttf", "--use-font-file", "b.otf",
+				"--skip-system-fonts", "SVG", "PNG",
+			},
+			[]string{"-quiet", "-mt", "-q", "71", "-m", "6", "PNG", "-o", "OUT.webp"},
+			[]string{"--qcolor", "62", "--qalpha", "100", "--speed", "3", "--yuv", "444", "PNG", "OUT.avif"},
+		},
+		{
+			"defaults, lossless webp", lossless,
+			[]string{"SVG", "PNG"},
+			[]string{"-quiet", "-mt", "-lossless", "-z", "9", "-exact", "PNG", "-o", "OUT.webp"},
+			[]string{"--qcolor", "80", "--qalpha", "100", "--speed", "6", "--yuv", "444", "PNG", "OUT.avif"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Chdir(t.TempDir()) // no assets/fonts to auto-detect
+			cfg := config.Config{
+				Template: tpl,
+				Text:     map[string]config.TextSlot{"text1": {Value: "x"}},
+				Render:   tc.render,
+				Tools:    config.ToolConfig{Resvg: resvg, CWebP: cwebp, AvifEnc: avifenc},
+			}
+			cfg.ApplyDefaults()
+			cfg.Output.Formats = []string{"svg", "png", "webp", "avif"}
+			if err := Site(cfg, "site"); err != nil {
+				t.Fatal(err)
+			}
+			stem := filepath.Join("site", "logo")
+			paths := strings.NewReplacer("SVG", stem+".svg", "PNG", stem+".png", "OUT", stem)
+			for _, c := range []struct {
+				log  string
+				want []string
+			}{{resvgLog, tc.resvg}, {cwebpLog, tc.cwebp}, {avifLog, tc.avif}} {
+				b, err := os.ReadFile(c.log)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := strings.TrimSuffix(string(b), "\n")
+				if want := paths.Replace(strings.Join(c.want, "\n")); got != want {
+					t.Errorf("%s:\n got %q\nwant %q", filepath.Base(c.log), got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestPngToJPEGBackground checks that transparency is blended onto the
+// configured background: the fixture is half-transparent blue.
+func TestPngToJPEGBackground(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "in.png")
+	img := image.NewNRGBA(image.Rect(0, 0, 8, 8))
+	for i := range 64 {
+		img.Set(i%8, i/8, color.NRGBA{0, 0, 255, 128})
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	testutil.WriteFile(t, src, buf.String())
+
+	for bg, want := range map[string][3]int{"#ffffff": {127, 127, 255}, "#ff0000": {127, 0, 128}} {
+		dst := filepath.Join(dir, bg[1:]+".jpg")
+		if err := pngToJPEG(src, dst, 100, bg); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(dst) // #nosec G304 -- test output in a private t.TempDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := jpeg.Decode(bytes.NewReader(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, g, bl, _ := out.At(4, 4).RGBA()
+		for i, got := range []uint32{r >> 8, g >> 8, bl >> 8} {
+			if d := int(got) - want[i]; d < -6 || d > 6 { // #nosec G115 -- 8-bit channel value
+				t.Errorf("background %s: channel %d = %d, want about %d", bg, i, got, want[i])
+			}
+		}
+	}
+}
+
+func TestPngToJPEGErrors(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "in.png")
+	writeTestPNG(t, src)
+	bad := filepath.Join(dir, "bad.png")
+	testutil.WriteFile(t, bad, "not a png")
+	for name, args := range map[string][3]string{
+		"missing source":  {filepath.Join(dir, "none.png"), filepath.Join(dir, "o.jpg"), "#ffffff"},
+		"not a PNG":       {bad, filepath.Join(dir, "o.jpg"), "#ffffff"},
+		"bad color":       {src, filepath.Join(dir, "o.jpg"), "nope"},
+		"unwritable path": {src, filepath.Join(dir, "none", "o.jpg"), "#ffffff"},
+	} {
+		if err := pngToJPEG(args[0], args[1], 90, args[2]); err == nil {
+			t.Errorf("%s: expected an error", name)
+		}
+	}
+}
+
+// TestSiteWriteErrors covers Site's own file errors, including the final
+// rewrite of logo.svg that embeds the fonts.
+func TestSiteWriteErrors(t *testing.T) {
+	dir := t.TempDir()
+	tpl := filepath.Join(dir, "t.svg")
+	testutil.WriteFile(t, tpl, `<svg/>`)
+	cfg := config.Config{Template: tpl, Output: config.OutputConfig{Formats: []string{"svg"}}}
+
+	blocked := filepath.Join(dir, "file")
+	testutil.WriteFile(t, blocked, "x")
+	if err := Site(cfg, filepath.Join(blocked, "out")); err == nil {
+		t.Error("output dir below a file: expected an error")
+	}
+
+	svgIsDir := filepath.Join(dir, "a")
+	testutil.MustMkdir(t, filepath.Join(svgIsDir, "logo.svg"))
+	if err := Site(cfg, svgIsDir); err == nil || !strings.Contains(err.Error(), "write SVG") {
+		t.Errorf("logo.svg is a directory: got %v, want a write SVG error", err)
+	}
+
+	// The progress callback runs between the two writes.
+	out := filepath.Join(dir, "b")
+	err := Site(cfg, out, func(path string) {
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		testutil.MustMkdir(t, path)
+	})
+	if err == nil || !strings.Contains(err.Error(), "embed fonts") {
+		t.Errorf("second write fails: got %v, want an embed fonts error", err)
 	}
 }

@@ -912,3 +912,84 @@ func TestCSSSafe(t *testing.T) {
 		t.Fatalf("cssSafe = %q", got)
 	}
 }
+
+// TestAnchoredPath tests the guard itself: over HTTP, ServeMux and
+// http.ServeFile also reject "..", which would hide a broken guard.
+func TestAnchoredPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"images/a.svg":            "images/a.svg",
+		"/images/a.svg/":          "images/a.svg",
+		"../secret":               "secret",
+		"images/../../../etc/pwd": "etc/pwd",
+		"..":                      "",
+	} {
+		if got := filepath.ToSlash(anchoredPath(in)); got != want {
+			t.Errorf("anchoredPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestTplFillOutPath(t *testing.T) {
+	h := newEditTestHandler(t)
+	testutil.WriteFile(t, "assets/templates/box.svg", `<svg><rect id="Box" width="10" height="10"/></svg>`)
+	fill := func(out string) int {
+		body, err := json.Marshal(tplFillReq{
+			Config:  json.RawMessage(`{"name":"s","template":"assets/templates/box.svg"}`),
+			Mapping: map[string]string{"image1": "Box"},
+			Out:     out,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doEdit(h, "POST", "/api/template-fill", string(body)).Code
+	}
+	// Each path breaks exactly one of the three rules.
+	for _, out := range []string{"configs/x.svg", "assets/templates/../x.svg", "assets/templates/x.json"} {
+		if code := fill(out); code != http.StatusBadRequest {
+			t.Errorf("out %q: status %d, want 400", out, code)
+		}
+		if _, err := os.Stat(out); err == nil {
+			t.Errorf("out %q was written", out)
+		}
+	}
+	if code := fill("assets/templates/ok.svg"); code != http.StatusOK {
+		t.Fatalf("valid out: status %d", code)
+	}
+	if _, err := os.Stat("assets/templates/ok.svg"); err != nil {
+		t.Error(err)
+	}
+	if code := fill("assets/templates/none/x.svg"); code != http.StatusBadRequest {
+		t.Errorf("missing folder: status %d, want 400", code)
+	}
+}
+
+func TestFontsCSS(t *testing.T) {
+	h := newEditTestHandler(t)
+	if w := doEdit(h, "GET", "/fonts.css", ""); w.Code != http.StatusOK || w.Body.Len() != 0 {
+		t.Fatalf("no fonts: status %d, body %q", w.Code, w.Body)
+	}
+	testutil.MustMkdir(t, "assets/fonts")
+	testutil.MakeFont(t, "assets/fonts", "b file.ttf", "Beta")
+	testutil.MakeFont(t, "assets/fonts", "a.ttf", "Al'pha")
+	w := doEdit(h, "GET", "/fonts.css", "")
+	want := `@font-face{font-family:'Alpha';font-display:swap;src:url('/asset/fonts/a.ttf')}` +
+		`@font-face{font-family:'Beta';font-display:swap;src:url('/asset/fonts/b%20file.ttf')}`
+	if got := w.Body.String(); got != want {
+		t.Errorf("css:\n got %s\nwant %s", got, want)
+	}
+	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/css") {
+		t.Errorf("Content-Type = %q", ct)
+	}
+	if w := doEdit(h, "GET", "/asset/fonts/b%20file.ttf", ""); w.Code != http.StatusOK {
+		t.Errorf("font URL from the CSS: status %d", w.Code)
+	}
+}
+
+func TestStaticAssets(t *testing.T) {
+	h := newEditTestHandler(t)
+	for _, p := range []string{"/favicon.ico", "/static/app.js", "/static/vendor/bulma.min.css", "/static/vendor/alpine-csp.min.js"} {
+		if w := doEdit(h, "GET", p, ""); w.Code != http.StatusOK || w.Body.Len() == 0 {
+			t.Errorf("%s: status %d, %d bytes", p, w.Code, w.Body.Len())
+		}
+	}
+}

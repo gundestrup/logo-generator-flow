@@ -1,7 +1,10 @@
 name: CI
 
+# Branches are tested through their pull request. Running on their pushes too
+# would pull every container twice and hit the mirror's anonymous data limit.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -55,7 +58,7 @@ jobs:
           fail_ci_if_error: false
       - name: SonarQube/SonarCloud scan
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
@@ -69,20 +72,20 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
-          version: v2.15.0
+          version: v2.16.0
       # Hard gate on reachable advisories — fix via toolchain/module bumps,
       # not suppression.
       - name: govulncheck reachable-vulnerability scan
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   semgrep:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install Semgrep
-        run: pipx install semgrep==1.181.0
+        run: pipx install semgrep==1.190.0
       # Registry rulesets need network to semgrep.dev; no token required
       # (the p/* packs already include the Pro rules). .semgrepignore keeps
       # generated assets out. --error makes any finding fail the job.
@@ -92,7 +95,7 @@ jobs:
   frontend:
     runs-on: ubuntu-latest
     container:
-      image: public.ecr.aws/docker/library/node:26.12.1-bookworm@sha256:52dd743dc3b494cba5bc8c13507ac984507addb8a087c626dc98dcffa53133d4
+      image: public.ecr.aws/docker/library/node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install locked frontend tools
@@ -101,6 +104,30 @@ jobs:
         run: npm run check
       - name: Audit frontend tool dependencies
         run: npm audit --audit-level=high
+
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      RESVG_VERSION: v0.51.0
+      RESVG_SHA256: e2a3e1fd663fe4d1bb9569b8080dd86115194a47cdf3462c98bdcb2f1c453bb8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install cwebp and avifenc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp libavif-bin
+      - name: Install resvg (checksum-pinned release)
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/resvg.tar.gz" \
+            "https://github.com/linebender/resvg/releases/download/$RESVG_VERSION/resvg-linux-x86_64.tar.gz"
+          echo "$RESVG_SHA256  $RUNNER_TEMP/resvg.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/resvg.tar.gz" -C "$RUNNER_TEMP/bin" resvg
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Render with the real tools
+        run: make integration
 
   smoke:
     runs-on: ubuntu-latest

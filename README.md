@@ -249,6 +249,8 @@ outlines.
 make check        # version drift, gofmt, vet, lint, race tests, build
 make ready        # check + frontend + deps/semgrep/vuln scans (needs network)
 make frontend-check # biome lint + prettier check (npm run check)
+make integration  # render through the real resvg/cwebp/avifenc
+make smoke        # headless-Chrome test of the editor
 make cover        # tests + HTML coverage report
 make vuln-check   # govulncheck reachable-advisory scan
 make deps-check   # list modules with updates available
@@ -268,4 +270,5 @@ CI (`.github/workflows/ci.yml`) runs the same gates with every action pinned
 to a commit SHA and containers digest-pinned: `make check` + svg-only smoke
 test, coverage (Codecov + optional SonarCloud via `SONAR_TOKEN` — Dependabot
 PRs need a Dependabot-scope secret), golangci-lint + govulncheck, semgrep,
-and the frontend job (`npm ci --ignore-scripts`, biome/prettier, npm audit).
+the real-tool integration test, the editor smoke test, and the frontend job
+(`npm ci --ignore-scripts`, biome/prettier, npm audit).
