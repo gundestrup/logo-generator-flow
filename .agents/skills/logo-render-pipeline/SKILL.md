@@ -53,11 +53,11 @@ An external tool also needs a `ToolConfig` field, a `resolveTools` entry, and
   go test ./internal/render -run '^$' -fuzz '^FuzzName$' -fuzztime 30s
   ```
 
-- After changing the arguments passed to a tool, run the real binaries, since
-  stubs accept anything:
+- `TestToolArguments` locks every converter's command line. After changing one,
+  update it and run the real binaries too, since stubs accept anything:
 
   ```bash
-  go test -tags=integration -run TestIntegration ./internal/cli
+  make integration
   ```
 
 Finish with `make check`. It includes the race tests and an 80 % coverage floor

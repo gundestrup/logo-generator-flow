@@ -14,10 +14,14 @@ import (
 
 // TestIntegrationRealTools renders a site through the real resvg/cwebp/
 // avifenc binaries — catches CLI-flag drift that stub tools can't.
-// Run: go test -tags=integration -run TestIntegration ./...
+// Run: make integration. INTEGRATION_REQUIRED=1 (set there and in CI) turns a
+// missing tool into a failure, so the job cannot pass by skipping.
 func TestIntegrationRealTools(t *testing.T) {
 	for _, tool := range []string{"resvg", "cwebp", "avifenc"} {
 		if _, err := exec.LookPath(tool); err != nil {
+			if os.Getenv("INTEGRATION_REQUIRED") != "" {
+				t.Fatalf("%s not in PATH", tool)
+			}
 			t.Skipf("%s not in PATH", tool)
 		}
 	}
@@ -36,6 +40,17 @@ func TestIntegrationRealTools(t *testing.T) {
   "name": "itest",
   "template": "assets/templates/it.svg",
   "output": {"formats": ["svg", "png", "webp", "avif", "jpeg"]},
+  "render": {"width": 240, "dpi": 96, "webpQuality": 80, "avifQuality": 70, "avifSpeed": 8},
+  "text": {"text1": "IT"},
+  "images": {"image1": "img/mark.svg"}
+}`)
+	// The remaining flags: height, fonts dir/family, system fonts, lossless.
+	testutil.MustMkdir(t, "fonts")
+	testutil.WriteFile(t, "configs/itest2.json", `{
+  "name": "itest2",
+  "template": "assets/templates/it.svg",
+  "output": {"formats": ["png", "webp"]},
+  "render": {"height": 30, "fontsDir": "fonts", "fontFamily": "Some Font", "skipSystemFonts": true, "webpLossless": true},
   "text": {"text1": "IT"},
   "images": {"image1": "img/mark.svg"}
 }`)
@@ -48,16 +63,22 @@ func TestIntegrationRealTools(t *testing.T) {
 			t.Errorf("missing/empty output %s (err=%v)", p, err)
 		}
 	}
-	f, err := os.Open(filepath.Join("output", "itest", "logo.png"))
-	if err != nil {
-		t.Fatal(err)
+	if fi, err := os.Stat("output/itest2/logo.webp"); err != nil || fi.Size() == 0 {
+		t.Errorf("missing/empty lossless webp (err=%v)", err)
 	}
-	defer func() { _ = f.Close() }()
-	cfg, err := png.DecodeConfig(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfg.Width != 120 || cfg.Height != 60 {
-		t.Fatalf("png %dx%d, want 120x60", cfg.Width, cfg.Height)
+	// The template is 120x60; one side is set, the other follows.
+	for site, want := range map[string][2]int{"itest": {240, 120}, "itest2": {60, 30}} {
+		f, err := os.Open(filepath.Join("output", site, "logo.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := png.DecodeConfig(f)
+		_ = f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Width != want[0] || cfg.Height != want[1] {
+			t.Errorf("%s: png %dx%d, want %dx%d", site, cfg.Width, cfg.Height, want[0], want[1])
+		}
 	}
 }

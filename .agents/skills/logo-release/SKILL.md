@@ -28,8 +28,8 @@ binaries.
 
 - Dependabot changes only the manifest and lockfile, so its pull requests miss
   the right-hand column.
-- Dependabot does not see the Go and Node images, `golangci-lint` and `semgrep`
-  in `ci.yml`, or `govulncheck` in `ci.yml` and the `Makefile`. Compare those
+- Dependabot does not see the Go and Node images, `golangci-lint`, `semgrep` and
+  `resvg` (version and checksum) in `ci.yml`, or `govulncheck` in `ci.yml` and the `Makefile`. Compare those
   with their latest releases by hand before each release.
 - `.npmrc` holds back packages younger than 7 days and disables install
   scripts. Wait for the age limit; do not override it.

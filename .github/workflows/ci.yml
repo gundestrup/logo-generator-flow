@@ -102,6 +102,30 @@ jobs:
       - name: Audit frontend tool dependencies
         run: npm audit --audit-level=high
 
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      RESVG_VERSION: v0.51.0
+      RESVG_SHA256: e2a3e1fd663fe4d1bb9569b8080dd86115194a47cdf3462c98bdcb2f1c453bb8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install cwebp and avifenc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp libavif-bin
+      - name: Install resvg (checksum-pinned release)
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/resvg.tar.gz" \
+            "https://github.com/linebender/resvg/releases/download/$RESVG_VERSION/resvg-linux-x86_64.tar.gz"
+          echo "$RESVG_SHA256  $RUNNER_TEMP/resvg.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/resvg.tar.gz" -C "$RUNNER_TEMP/bin" resvg
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Render with the real tools
+        run: make integration
+
   smoke:
     runs-on: ubuntu-latest
     steps:

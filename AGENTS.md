@@ -46,6 +46,7 @@ Update a skill in the same commit as the code it describes.
 make check           # version drift, fmt, vet, lint, race tests, build
 make frontend-check  # biome lint + prettier check (npm run check)
 make smoke           # build + headless-Chrome CDP smoke of the editor UI
+make integration     # render through the real resvg/cwebp/avifenc (must be installed)
 make cover-check     # per-package coverage floor (MIN=80 default)
 make ready           # check + frontend + deps/semgrep/vuln scans (needs network)
 make run             # build + render all configs/*.json
@@ -59,8 +60,8 @@ make install-hooks   # point core.hooksPath at hooks/ (run once per clone)
 Tests must use temp dirs and fake tool stubs — never require resvg/cwebp/
 avifenc or network access. `go test -race ./...` is the gate.
 `integration_test.go` (`//go:build integration`) exercises the real
-resvg/cwebp/avifenc binaries — run `go test -tags=integration ./...`
-when the tools are installed. `fuzz_test.go` fuzzes styledText,
+resvg/cwebp/avifenc binaries — run `make integration` when the tools are
+installed; CI runs it with a checksum-pinned resvg. `fuzz_test.go` fuzzes styledText,
 parseColor, slot unmarshalers and recolorSVG.
 
 ## Quality gates

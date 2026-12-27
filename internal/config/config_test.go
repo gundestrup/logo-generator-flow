@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -228,5 +229,30 @@ func TestValidateSlots(t *testing.T) {
 		if (err != nil) != c.wantErr {
 			t.Errorf("%s: err = %v, wantErr %v", c.name, err, c.wantErr)
 		}
+	}
+}
+
+// TestApplyDefaults locks the values documented in README.md, and that
+// explicit settings are kept.
+func TestApplyDefaults(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var got Config
+	got.ApplyDefaults()
+	want := Config{
+		Output: OutputConfig{Formats: []string{"svg", "png", "webp", "avif"}},
+		Render: RenderConfig{Background: "#ffffff", JPEGQuality: 92, WebPQuality: 90, AVIFQuality: 80, AVIFSpeed: 6},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("defaults:\n got %+v\nwant %+v", got, want)
+	}
+
+	set := Config{
+		Output: OutputConfig{Formats: []string{"png"}},
+		Render: RenderConfig{Background: "#000000", JPEGQuality: 1, WebPQuality: 2, AVIFQuality: 3, AVIFSpeed: 4},
+	}
+	kept := set
+	kept.ApplyDefaults()
+	if !reflect.DeepEqual(kept, set) {
+		t.Errorf("explicit values changed:\n got %+v\nwant %+v", kept, set)
 	}
 }

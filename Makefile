@@ -2,7 +2,7 @@ APP_VERSION := $(shell tr -d '\r\n' < VERSION)
 LDFLAGS := -s -w -X main.version=$(APP_VERSION)
 BIN := logo-generator
 
-.PHONY: all build run test test-race cover cover-check smoke fmt fmt-check vet lint semgrep \
+.PHONY: all build run test test-race cover cover-check integration smoke fmt fmt-check vet lint semgrep \
 	vuln-check deps-check demo demo-media edit frontend-check version-check \
 	install-hooks quality ready clean bump
 
@@ -24,6 +24,10 @@ cover:
 
 cover-check:
 	sh scripts/check-coverage.sh
+
+# Renders through the real resvg/cwebp/avifenc; fails when one is missing.
+integration:
+	INTEGRATION_REQUIRED=1 go test -count=1 -tags=integration -run TestIntegration ./internal/cli
 
 smoke: build
 	node scripts/smoke-editor.mjs
