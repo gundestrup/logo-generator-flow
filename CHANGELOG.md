@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `make bump` also updates the version in `package-lock.json`, and
+  `make version-check` fails when it differs.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
