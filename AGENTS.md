@@ -62,7 +62,8 @@ avifenc or network access. `go test -race ./...` is the gate.
 `integration_test.go` (`//go:build integration`) exercises the real
 resvg/cwebp/avifenc binaries — run `make integration` when the tools are
 installed; CI runs it with a checksum-pinned resvg. `fuzz_test.go` fuzzes styledText,
-parseColor, slot unmarshalers and recolorSVG.
+parseColor, slot unmarshalers, recolorSVG and the template analyze → fill
+round trip (`internal/svgtpl`).
 
 ## Quality gates
 
@@ -86,7 +87,7 @@ parseColor, slot unmarshalers and recolorSVG.
 - `VERSION` is the app version source; injected via
   `-ldflags -X main.version`. Keep it, `package.json.version`, and the latest
   dated `CHANGELOG.md` section in sync — `make version-check` enforces it.
-- Layout is `cmd/logo-generator` (thin main) + `internal/{cli,config,render,server,testutil}`.
+- Layout is `cmd/logo-generator` (thin main) + `internal/{cli,config,fonts,render,server,svgtpl,testutil}`.
   The editor UI is `internal/server/static/` embedded via `//go:embed`;
   vendored bulma/alpine-csp live in `static/vendor/` — refresh with
   `scripts/vendor-ui.sh`, never CDN. alpine-csp is a restricted parser:

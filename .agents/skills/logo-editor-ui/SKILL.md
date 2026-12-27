@@ -1,6 +1,6 @@
 ---
 name: logo-editor-ui
-description: Use when changing the browser editor or its API — internal/server, static/index.html, static/app.js, Alpine CSP directives, Bulma styling, vendored assets, SSE render progress, or the map-template flow (analyzeTemplate/templateFill) — and when make smoke or npm run check fails.
+description: Use when changing the browser editor or its API — internal/server, static/index.html, static/app.js, Alpine CSP directives, Bulma styling, vendored assets, SSE render progress, or the map-template flow (internal/svgtpl) — and when make smoke or npm run check fails.
 ---
 
 # Editor UI and server
@@ -37,21 +37,35 @@ already running on that port, so ask before doing that while the owner may be ed
 
 ## Map-template flow
 
-`analyzeTemplate` and `templateFill` parse SVG with regular expressions. Read
-`README.todo.xmlparse.md` before touching them: it lists the known failures and
-the planned replacement.
+The code is in `internal/svgtpl`, not in the server, so that `internal/render`
+can import it. `Analyze` lists the mappable elements; `Fill` replaces the
+mapped ones.
 
-- Blanking of comments, `<style>` and `<defs>` keeps the length, because fill
-  splices by byte offset into the original.
+- `scan.go` reads `xml.Decoder.RawToken` and records byte offsets, because
+  fill splices into the original text and leaves the rest untouched.
+  `RawToken` does not check that tags nest; the scanner does.
+- A template that is not well-formed XML is an error. Do not add a fallback.
+  Entities declared in the DOCTYPE (older Illustrator exports) and a declared
+  encoding other than UTF-8 are accepted when the bytes are UTF-8, because
+  `resvg` renders those files too.
 - Fingerprints make fill fail when the template changed after the scan. Do not
   bypass them.
-- Every element the analyzer reports must be fillable; `FuzzAnalyzeFill`
-  checks this.
+- Every element the analyzer reports must be fillable, and the result must
+  parse again; `FuzzAnalyzeFill` checks this. Elements inside a mappable
+  element are never listed, so edits cannot overlap.
+- Slots go to the innermost tspans in order. Text outside them stays.
+- `geom.go` computes two boxes. `X`/`Y`/`W`/`H` is the outline the editor
+  draws, with all transforms applied. `local` is the box before them: the
+  `<image>` stays in the same group and takes over the figure's `transform`.
+  Never mix them up.
+- Boxes must not need `resvg`; the editor works without it. Its `--query-all`
+  gives global boxes, only for elements with an id: use it as a reference in
+  tests, not in the code.
 
 ## Verify
 
 ```bash
-go test -race ./internal/server
+go test -race ./internal/server ./internal/svgtpl
 make frontend-check
 make smoke
 ```
@@ -59,6 +73,5 @@ make smoke
 `make smoke` drives headless Chrome and fails on any console error. Set
 `CHROME_BIN` if Chrome is not found. Go tests cannot see Alpine errors, so run
 it for every change to `index.html` or `app.js`, and add a check for new
-behaviour. It works on a temporary copy of `configs/acme.json`, so it may save
-and delete. It leaves out **map template → apply**, which writes to
-`assets/templates/`.
+behaviour. It works on temporary copies of `configs/acme.json` and of the
+templates it maps, so it may save and delete.

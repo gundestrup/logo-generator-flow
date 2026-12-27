@@ -189,9 +189,11 @@ document.addEventListener("alpine:init", () => {
         }
         this.filesList = [];
         if (this.draft) this.closeEditor();
-        void this.preview();
+        // A finished preview clears the status, so report on the template after.
+        const previewed = this.preview();
         try {
           const a = await j("POST", "/api/template-analyze", d.config);
+          await previewed;
           this.regions = a.elements;
           this.tplBox = a.viewBox;
           for (const e of a.elements) if (e.slot) this.slotMap[e.id] = e.slot;
@@ -202,9 +204,11 @@ document.addEventListener("alpine:init", () => {
               `${unmapped} unmapped template region(s) — use map template… or the output keeps the outlines`,
               true,
             );
-        } catch {
+        } catch (e) {
           this.regions = null;
           this.drawRegions();
+          await previewed;
+          this.status(e.message, false);
         }
       } catch (e) {
         this.status(e.message, false);
@@ -583,7 +587,10 @@ document.addEventListener("alpine:init", () => {
     async tplChanged(v) {
       this.patch((o) => {
         o.template = v;
-      });
+      }, false);
+      // In this order: a finished preview clears the status, which would hide
+      // a template error.
+      await this.preview();
       await this.refreshTemplate();
     },
     async refreshTemplate() {
@@ -603,6 +610,8 @@ document.addEventListener("alpine:init", () => {
         for (const e of d.elements) if (e.slot) this.slotMap[e.id] = e.slot;
         this.drawRegions();
       } catch (e) {
+        this.regions = null;
+        this.drawRegions();
         this.status(e.message, false);
       }
     },

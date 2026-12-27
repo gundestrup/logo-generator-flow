@@ -314,10 +314,49 @@ try {
   );
   await ev(`(()=>{const a=${app};a.mapOpen=false})()`);
 
+  // Templates in the temp folder: fill writes <template>-filled.svg next to it.
+  const tplPath = join(work, "t.svg");
+  const filledPath = join(work, "t-filled.svg");
+  const badPath = join(work, "bad.svg");
+  writeFileSync(
+    tplPath,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect id="Box" x="10" y="10" width="20" height="20"><title>t</title></rect><text id="T"/><circle id="Dot" cx="80" cy="80" r="5"/><g transform="translate(50 0)"><path id="Moved" d="m1 2h10v5z"/></g></svg>`,
+  );
+  writeFileSync(badPath, `<svg><rect id="Box"></svg>`);
+  const originalTpl = await ev(`${app}.templatePath()`);
+  await ev(
+    `(async()=>{const a=${app};await a.tplChanged(${JSON.stringify(tplPath)});await a.openMap();a.mapAssign.image1='Box';a.mapAssign.text1='T';await a.mapApply()})()`,
+  );
+  const moved = await ev(
+    `(()=>{const d=document.querySelector('.region[data-el="Moved"]');return d&&[d.style.left,d.style.top,d.style.width,d.style.height].join(' ')})()`,
+  );
+  check(
+    "outline follows the group transform",
+    moved === "51% 2% 10% 5%",
+    moved,
+  );
+  const filled = existsSync(filledPath) ? readFileSync(filledPath, "utf8") : "";
+  check(
+    "map → apply writes a filled template",
+    filled.includes('<image id="Box" href="{{image1}}"') &&
+      filled.includes('<text id="T">{{text1}}</text><circle id="Dot"') &&
+      !filled.includes("</rect>"),
+    filled,
+  );
+  const bad = await ev(
+    `(async()=>{const a=${app};await a.tplChanged(${JSON.stringify(badPath)});return {regions:a.regions,shown:document.body.innerText.includes('template is not valid XML')}})()`,
+  );
+  check(
+    "a malformed template shows an error",
+    bad?.regions === null && bad.shown,
+    JSON.stringify(bad),
+  );
+  await ev(`${app}.tplChanged(${JSON.stringify(originalTpl)})`);
+
   // -- 7. edit → apply → save ---------------------------------------------------
   // Drives the real textarea and buttons, so broken bindings fail too.
   const until = async (fn) => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 100; i++) {
       try {
         if (await fn()) return true;
       } catch {
@@ -349,7 +388,7 @@ try {
   );
   check(
     "apply puts the edit in the config",
-    (await click("apply")) &&
+    (await until(() => click("apply"))) &&
       (await until(() =>
         ev(
           `JSON.parse(${app}.configText).text.text1===${JSON.stringify(EDITED)}`,
@@ -358,7 +397,7 @@ try {
   );
   check(
     "save writes the config file",
-    (await click("save")) &&
+    (await until(() => click("save"))) &&
       (await until(() => readCfg(SITE).text.text1 === EDITED)) &&
       (await until(() => ev(`!${app}.cfgDirty()`))),
   );
@@ -380,7 +419,7 @@ try {
   const outSvg = join(work, "output", seed.name, "logo.svg");
   check(
     "render writes the output and lists it",
-    (await click("render all formats")) &&
+    (await until(() => click("render all formats"))) &&
       (await until(() =>
         readFileSync(outSvg, "utf8").includes("Smoke &amp; &lt;Test&gt;"),
       )) &&
