@@ -210,7 +210,19 @@ Bonus trick for text: a VectorCraft text object may literally contain
       `{{text2}}`; delete stray "Sample copy" text in Layer 2
 - [ ] integration test (`//go:build integration`) with real binary
 
-## 9. Risks / gotchas
+## 9. Open decisions (reviewed 2026-12-27)
+
+- **Mapping:** start with element name = slot name only. It needs no config
+  field. Add a `slots` map only if a template cannot be renamed.
+- **Before switching the existing sites:** rename the elements in the
+  VectorCraft file, name the domain text `text2`, and delete the stray
+  "Sample copy" text. `text2` is ignored by the current template, so check what
+  the configs hold there: it will become visible.
+- **Bad input is safe:** the CLI exits 1 with a clear message on a file it
+  cannot read, so `run()` already reports it.
+- **CI:** the CLI is a 320 MB local binary, so CI can only use the stub.
+
+## 10. Risks / gotchas
 
 - **Format drift:** v0.23 serde schema — pin expected `format`/`version`
   on parse; error loudly on unknown `kind.type`/appearance kinds, never

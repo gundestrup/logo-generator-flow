@@ -70,8 +70,27 @@ loop the matrix with `go build -trimpath -buildvcs=false -ldflags`,
 preinstalled on `ubuntu-latest`). ~40 lines of YAML, no new tool, but you
 maintain the matrix and changelog assembly yourself.
 
+## Recommendation (2026-12-27): option B
+
+Option A pays off with a Homebrew tap or Linux packages, and neither exists
+(there is no `gundestrup/homebrew-tap`). B adds no new tool to pin, reuses
+`scripts/check-version.sh`, and can take the release notes from the
+hand-written `CHANGELOG.md` section. Switch to A when a tap is wanted.
+
+Tested outside the repository:
+
+- `configs/acme.json`, `assets/templates/logo.svg` and the three demo images
+  are a complete starter set: 216 kB including the rendered output.
+- In an empty folder the program stops with `configs path: stat configs: no
+such file or directory`. The message should say what to do.
+- `-h` prints `error: flag: help requested` and exits 1. Fix this first:
+  someone with only the binary has no other way to see the flags.
+- The macOS binaries are not notarized, so a browser download is blocked by
+  Gatekeeper. Document the workaround or keep `go build` as the macOS path.
+
 ## Checklist when implementing
 
+- [ ] `-h` lists the flags and exits 0; a missing `configs/` gives a hint
 - [ ] Decide what the archive contains. The binary alone has no template:
       `configs/`, `assets/templates/logo.svg` and the demo images resolve
       against the working directory, so ship them as a starter set or
