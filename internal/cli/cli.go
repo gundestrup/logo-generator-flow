@@ -4,10 +4,10 @@ package cli
 
 import (
 	"errors"
-
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -16,17 +16,24 @@ import (
 	"example.com/logo-generator/internal/server"
 )
 
+// defaultConfigs is where configs are looked up when -configs is not given.
+const defaultConfigs = "configs"
+
 // Run executes the CLI and returns a non-nil error on any failure.
 func Run(argv []string, out io.Writer, version string) error {
-	fs := flag.NewFlagSet("logo-generator", flag.ContinueOnError)
-	fs.SetOutput(io.Discard) // caller reports the parse error
-	configsPath := fs.String("configs", "configs", "config file or directory of *.json site configs")
-	outDir := fs.String("out", "output", "output root directory")
-	sitesFlag := fs.String("sites", "", "comma-separated site names to render (default: all)")
-	versionFlag := fs.Bool("version", false, "print version and exit")
-	editFlag := fs.Bool("edit", false, "start the browser editor (alias for -ui)")
-	uiFlag := fs.Bool("ui", false, "start the browser UI on http://127.0.0.1:8181/")
-	if err := fs.Parse(argv); err != nil {
+	flags := flag.NewFlagSet("logo-generator", flag.ContinueOnError)
+	flags.SetOutput(io.Discard) // caller reports the parse error
+	configsPath := flags.String("configs", defaultConfigs, "config file or directory of *.json site configs")
+	outDir := flags.String("out", "output", "output root directory")
+	sitesFlag := flags.String("sites", "", "comma-separated site names to render (default: all)")
+	versionFlag := flags.Bool("version", false, "print version and exit")
+	editFlag := flags.Bool("edit", false, "start the browser editor (alias for -ui)")
+	uiFlag := flags.Bool("ui", false, "start the browser UI on http://127.0.0.1:8181/")
+	if err := flags.Parse(argv); errors.Is(err, flag.ErrHelp) {
+		flags.SetOutput(out)
+		flags.Usage()
+		return nil
+	} else if err != nil {
 		return err
 	}
 
@@ -42,6 +49,10 @@ func Run(argv []string, out io.Writer, version string) error {
 
 func runAll(configsPath, outDir, sitesFlag string) error {
 	files, err := config.Files(configsPath)
+	if configsPath == defaultConfigs && errors.Is(err, fs.ErrNotExist) {
+		return errors.New("no configs folder here; run from the folder that contains configs/ and assets/, " +
+			"or name a config file or folder with -configs (-h lists all flags)")
+	}
 	if err != nil {
 		return err
 	}

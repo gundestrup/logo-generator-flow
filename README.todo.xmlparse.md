@@ -64,6 +64,29 @@ well-formedness is already a soft requirement, but malformed templates
 that regex "handled" would now fail — needs a graceful fallback or a
 clear error message.
 
+## Design decisions (tested 2026-12-27)
+
+- **Use `Decoder.RawToken` with `InputOffset`.** Read before each token, the
+  offset points at the `<` of every element. Checked on all templates here and
+  on a VectorCraft export (up to 87 elements each); no dependency needed.
+- **Check tag nesting ourselves.** `RawToken` accepts `<svg><g></svg>`.
+- **Reject what does not parse, with a clear message; no regex fallback.**
+  Go refuses unquoted attributes, entities such as `&nbsp;`, entities declared
+  in a DOCTYPE (older Illustrator exports) and non-UTF-8 encodings. Re-saving
+  the file as plain SVG solves all four.
+- **Keep two boxes per element.** Fill splices the `<image>` into the same
+  parent group, so it needs the box in _local_ coordinates, as today. Only the
+  editor's region outline needs the group transforms applied. Mixing them up
+  would move images in templates that work now.
+- **Carry over the element's own `transform`** to the `<image>`. Fill drops it
+  today, so a rotated or moved figure ends up in the wrong place.
+- **Do not take boxes from `resvg --query-all`.** Its boxes are correct, but
+  global, only for elements with an id, and the editor must work without
+  resvg. It is a good reference in the integration test.
+
+Order: (1) move the code to its own package unchanged, (2) swap the scanner and
+add the failure table as tests, (3) path commands and transforms.
+
 ## Scope estimate
 
 `analyzeTemplate`, `templateFill`, `fillTextInner` + tests — medium.

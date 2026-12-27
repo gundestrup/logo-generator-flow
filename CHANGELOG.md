@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Binaries for macOS, Linux and Windows (`amd64` and `arm64`). Pushing a `v*`
+  tag tests, builds and publishes them as a GitHub Release with checksums and
+  a starter config, template and images. `make dist` builds the same archives
+  locally.
 - Project skills for coding agents in the tool-neutral `.agents/skills/`
   folder: site configs, render pipeline, editor UI, and releases.
   `.claude/skills` is a symlink to it, and `AGENTS.md` lists them.
@@ -27,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `-h` lists the flags and exits 0 instead of failing with `flag: help
+requested`.
+- Without a `configs/` folder the error now says where to run the program or
+  to use `-configs`.
 - SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
   rules. Embedding was skipped unless a raster format was also requested.
 - Editor: applying a text edit no longer adds `"color": "#ffffff"` to a slot

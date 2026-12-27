@@ -51,9 +51,53 @@ All raster formats derive from the same PNG, so they are pixel-identical.
 </picture>
 <!-- markdownlint-enable MD033 -->
 
+## Install
+
+### Download a binary
+
+Releases after v0.5.2 have archives for macOS (`darwin`), Linux and Windows,
+each for `amd64` and `arm64`, on the
+[releases page](https://github.com/gundestrup/logo-generator-flow/releases).
+Macs with Apple Silicon use `darwin_arm64`. Example for version `x.y.z`:
+
+```bash
+tar -xzf logo-generator_x.y.z_darwin_arm64.tar.gz
+cd logo-generator_x.y.z_darwin_arm64
+./logo-generator -version
+./logo-generator -h               # list all flags
+./logo-generator                  # renders configs/acme.json
+```
+
+The archive also holds a starter set: one config, its template and the demo
+images. Run the program from the unpacked folder, because it looks for
+`configs/` and `assets/` where you start it. The example config also asks for
+PNG, WebP and AVIF, so it needs the [tools below](#requirements); set
+`"formats": ["svg"]` to render without them.
+
+To check a download, put `checksums.txt` from the same release next to it:
+
+```bash
+shasum -a 256 --check --ignore-missing checksums.txt
+```
+
+**macOS:** the binaries are not notarized by Apple, so macOS blocks them after
+a browser download. If you trust the download, remove the quarantine mark, or
+build from source instead:
+
+```bash
+xattr -d com.apple.quarantine logo-generator
+```
+
+### Build from source
+
+Needs Go 1.27.5:
+
+```bash
+go build -o logo-generator ./cmd/logo-generator
+```
+
 ## Requirements
 
-- Go 1.27.5
 - `resvg`, `cwebp`, `avifenc` on PATH (or set paths per config under `tools`)
 
 ```bash
@@ -70,13 +114,13 @@ installed.
 ## Usage
 
 ```bash
-go build -o logo-generator ./cmd/logo-generator
 ./logo-generator                        # renders every configs/*.json
 ./logo-generator -configs configs       # same
 ./logo-generator -configs site.json     # single config file
 ./logo-generator -sites acme            # only matching site names
 ./logo-generator -out output            # output root (default: output)
 ./logo-generator -ui                    # browser editor → http://127.0.0.1:8181/
+./logo-generator -h                     # list all flags
 ```
 
 Each site writes to `output/<name>/logo.<ext>`:
@@ -251,6 +295,7 @@ make ready        # check + frontend + deps/semgrep/vuln scans (needs network)
 make frontend-check # biome lint + prettier check (npm run check)
 make integration  # render through the real resvg/cwebp/avifenc
 make smoke        # headless-Chrome test of the editor
+make dist         # release archives for all platforms in dist/
 make cover        # tests + HTML coverage report
 make vuln-check   # govulncheck reachable-advisory scan
 make deps-check   # list modules with updates available
@@ -272,3 +317,7 @@ test, coverage (Codecov + optional SonarCloud via `SONAR_TOKEN` — Dependabot
 PRs need a Dependabot-scope secret), golangci-lint + govulncheck, semgrep,
 the real-tool integration test, the editor smoke test, and the frontend job
 (`npm ci --ignore-scripts`, biome/prettier, npm audit).
+
+Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: it checks the tag
+against `VERSION`, runs the tests, builds the archives with `make dist` and
+creates the GitHub Release with that version's changelog section as notes.

@@ -27,11 +27,44 @@ func TestRunBadFlag(t *testing.T) {
 	}
 }
 
+func TestRunHelp(t *testing.T) {
+	for _, arg := range []string{"-h", "-help", "--help"} {
+		var out bytes.Buffer
+		if err := Run([]string{arg}, &out, "test"); err != nil {
+			t.Fatalf("%s: %v", arg, err)
+		}
+		for _, name := range []string{"-configs", "-out", "-sites", "-ui", "-edit", "-version"} {
+			if !strings.Contains(out.String(), "  "+name) {
+				t.Errorf("%s does not list %s:\n%s", arg, name, out.String())
+			}
+		}
+	}
+}
+
+func TestRunMissingDefaultConfigs(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var out bytes.Buffer
+	err := Run(nil, &out, "test")
+	if err == nil {
+		t.Fatal("expected error for missing default configs folder")
+	}
+	for _, want := range []string{"configs/", "assets/", "-configs", "-h"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %q", err, want)
+		}
+	}
+}
+
 func TestRunMissingConfigs(t *testing.T) {
 	var out bytes.Buffer
 	missing := filepath.Join(t.TempDir(), "nope")
-	if err := Run([]string{"-configs", missing}, &out, "test"); err == nil {
+	err := Run([]string{"-configs", missing}, &out, "test")
+	if err == nil {
 		t.Fatal("expected error for missing configs dir")
+	}
+	// A path the user typed must be named in the error.
+	if !strings.Contains(err.Error(), missing) {
+		t.Fatalf("error %q does not name %s", err, missing)
 	}
 }
 
