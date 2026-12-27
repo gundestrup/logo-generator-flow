@@ -45,6 +45,9 @@ mapped ones.
   fill splices into the original text and leaves the rest untouched.
   `RawToken` does not check that tags nest; the scanner does.
 - A template that is not well-formed XML is an error. Do not add a fallback.
+  Entities declared in the DOCTYPE (older Illustrator exports) and a declared
+  encoding other than UTF-8 are accepted when the bytes are UTF-8, because
+  `resvg` renders those files too.
 - Fingerprints make fill fail when the template changed after the scan. Do not
   bypass them.
 - Every element the analyzer reports must be fillable, and the result must
@@ -55,7 +58,9 @@ mapped ones.
   draws, with all transforms applied. `local` is the box before them: the
   `<image>` stays in the same group and takes over the figure's `transform`.
   Never mix them up.
-- Boxes must not need `resvg`; the editor works without it.
+- Boxes must not need `resvg`; the editor works without it. Its `--query-all`
+  gives global boxes, only for elements with an id: use it as a reference in
+  tests, not in the code.
 
 ## Verify
 
