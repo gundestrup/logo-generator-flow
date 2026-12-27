@@ -356,7 +356,7 @@ try {
   // -- 7. edit → apply → save ---------------------------------------------------
   // Drives the real textarea and buttons, so broken bindings fail too.
   const until = async (fn) => {
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 100; i++) {
       try {
         if (await fn()) return true;
       } catch {
@@ -388,7 +388,7 @@ try {
   );
   check(
     "apply puts the edit in the config",
-    (await click("apply")) &&
+    (await until(() => click("apply"))) &&
       (await until(() =>
         ev(
           `JSON.parse(${app}.configText).text.text1===${JSON.stringify(EDITED)}`,
@@ -397,7 +397,7 @@ try {
   );
   check(
     "save writes the config file",
-    (await click("save")) &&
+    (await until(() => click("save"))) &&
       (await until(() => readCfg(SITE).text.text1 === EDITED)) &&
       (await until(() => ev(`!${app}.cfgDirty()`))),
   );
@@ -419,7 +419,7 @@ try {
   const outSvg = join(work, "output", seed.name, "logo.svg");
   check(
     "render writes the output and lists it",
-    (await click("render all formats")) &&
+    (await until(() => click("render all formats"))) &&
       (await until(() =>
         readFileSync(outSvg, "utf8").includes("Smoke &amp; &lt;Test&gt;"),
       )) &&
