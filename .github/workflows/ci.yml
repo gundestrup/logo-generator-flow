@@ -1,7 +1,7 @@
 name: CI
 
 # Branches are tested through their pull request. Running on their pushes too
-# would test each commit twice and use up the mirror's anonymous data limit.
+# would test each commit twice.
 on:
   push:
     branches: [main]
@@ -96,10 +96,11 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    container:
-      image: public.ecr.aws/docker/library/node:26.15.1-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
       - name: Install locked frontend tools
         run: npm ci --ignore-scripts
       - name: Check JavaScript, HTML, and formatting

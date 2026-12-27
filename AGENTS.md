@@ -72,9 +72,8 @@ parseColor, slot unmarshalers and recolorSVG.
 - `SKIP_HOOKS=1` and `SEMGREP_SKIP=1` are the documented escape hatches.
 - CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`,
   not on other branches or tags. All actions pinned to commit SHAs,
-  Go jobs use `setup-go` with the version from `go.mod`, and the frontend
-  container (`node:26.15.1`) is digest-pinned through the AWS public mirror,
-  which limits anonymous downloads; Semgrep runs via pinned
+  no job containers (anonymous image pulls hit registry limits): Go comes from
+  `setup-go` with the version in `go.mod`, Node 26.15.1 from `setup-node`; Semgrep runs via pinned
   `pipx install semgrep==1.190.0`. govulncheck is a hard gate. SonarCloud
   runs only when `SONAR_TOKEN` is set (Dependabot PRs need a
   Dependabot-scope secret).
