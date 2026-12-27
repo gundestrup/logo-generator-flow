@@ -18,6 +18,34 @@ whitespace-prefixed attr names, `(?s)` matchers, corpus test
 `realWorldTemplate` + `FuzzAnalyzeFill` covering the analyze→fill
 round-trip.
 
+## Known failures
+
+Reproduced 2026-12-27 against `analyzeTemplate`/`templateFill`. Each one is a
+test case for the port.
+
+**Fill writes a broken or wrong file, without an error:**
+
+| Input                                           | Result                                                     |
+| ----------------------------------------------- | ---------------------------------------------------------- |
+| `<rect …><title>t</title></rect>` as image slot | `</rect>` is left behind — the output is not valid XML     |
+| `<text id="a"/>` followed by other elements     | Matches up to the next `</text>`; fill deletes all between |
+| `<text>pre <tspan>x</tspan> post</text>`        | The text outside the tspan is dropped                      |
+
+**Wrong or missing regions:**
+
+| Input                                          | Result                                 |
+| ---------------------------------------------- | -------------------------------------- |
+| `id='box' x='1'` (single quotes)               | Id and box are lost (`auto-0`, 0×0)    |
+| `aria-label="x > y"` before the geometry       | The tag ends at that `>`; box is 0×0   |
+| Shapes in `<clipPath>`/`<symbol>` or CDATA     | Listed as mappable elements            |
+| `<polyline>`                                   | Not listed                             |
+| Shape inside `<g transform="…">`               | Box ignores the group transform        |
+| Path with only negative coordinates            | Box stretches to 0                     |
+| Path numbers such as `.5`; relative or `H`/`V` | Misread; `H`/`V` is right only by luck |
+
+The last three are geometry, not parsing. `encoding/xml` alone does not fix
+them.
+
 ## Proposal
 
 Port `analyzeTemplate`/`templateFill` to `encoding/xml` token stream
@@ -39,5 +67,9 @@ clear error message.
 ## Scope estimate
 
 `analyzeTemplate`, `templateFill`, `fillTextInner` + tests — medium.
+Move them to their own package (e.g. `internal/svgtpl`) in the same change:
+`README.todo.vectorcraft` needs them from `internal/render`, which cannot
+import `internal/server`. Do this task before that one.
+
 `recolorSVG` (render path) is a separate, lower-risk candidate since it
 rewrites attribute _values_ not structure.

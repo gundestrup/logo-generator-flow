@@ -1,8 +1,8 @@
 # AGENTS.md — logo-generator-flow
 
 > **Single source of truth for all coding agents working on this project.**
-> Tool-specific files (CLAUDE.md, .windsurfrules, .devin/global_rules.md)
-> reference this document.
+> Task playbooks live in `.agents/skills/` (see [Skills](#skills)). There are
+> no tool-specific instruction files; do not add any.
 
 ## Project overview
 
@@ -21,7 +21,24 @@ pixel-identical. Images embed as base64 data URIs; remote URLs are rejected.
 | Planned binary-release work          | `README.todo.build.md` |
 | App version (SemVer, build-injected) | `VERSION`              |
 | Agent permission policy              | `.devin/config.json`   |
+| Project skills (all agents)          | `.agents/skills/`      |
 | Future tasks / implementation plans  | `README.todo.<topic>`  |
+
+## Skills
+
+Project skills live in `.agents/skills/<name>/SKILL.md`, a location shared by
+all agents. Read the matching one before starting, also when your tool does
+not load skills by itself. `.claude/skills` is a symlink to the same folder;
+never add copies under tool-specific folders.
+
+| Skill                                                                | Read before                                                |
+| -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [logo-site-configs](.agents/skills/logo-site-configs/SKILL.md)       | Adding or editing a site config, template, image or font   |
+| [logo-render-pipeline](.agents/skills/logo-render-pipeline/SKILL.md) | Changing `internal/{cli,config,fonts,render}` or its tests |
+| [logo-editor-ui](.agents/skills/logo-editor-ui/SKILL.md)             | Changing `internal/server` or its static files             |
+| [logo-release](.agents/skills/logo-release/SKILL.md)                 | Releasing, updating dependencies, rebuilding demo media    |
+
+Update a skill in the same commit as the code it describes.
 
 ## Commands / Development
 
@@ -54,8 +71,8 @@ parseColor, slot unmarshalers and recolorSVG.
 - `SKIP_HOOKS=1` and `SEMGREP_SKIP=1` are the documented escape hatches.
 - CI (`.github/workflows/ci.yml`): all actions pinned to commit SHAs,
   containers digest-pinned through the AWS public mirror
-  (`golang:1.27.5-trixie`, `node:26.12.1`); Semgrep runs via pinned
-  `pipx install semgrep==1.181.0`. govulncheck is a hard gate. SonarCloud
+  (`golang:1.27.5-trixie`, `node:26.15.1`); Semgrep runs via pinned
+  `pipx install semgrep==1.190.0`. govulncheck is a hard gate. SonarCloud
   runs only when `SONAR_TOKEN` is set (Dependabot PRs need a
   Dependabot-scope secret).
 
@@ -94,7 +111,7 @@ parseColor, slot unmarshalers and recolorSVG.
   is analyzed but deferred; check for existing ones before starting
   related work; keep them accurate and delete them once fully implemented.
 - **Tests cover new code.** Every new function/feature gets unit coverage
-  (temp dirs + fake tool stubs — see `render_test.go`/`edit_test.go`);
+  (temp dirs + fake tool stubs — see `render_test.go`/`server_test.go`);
   extend `fuzz_test.go` or `integration_test.go` where the pattern fits.
   `go test -race ./...` must stay green.
 - **Changelog:** every user-facing change lands in the top `CHANGELOG.md`

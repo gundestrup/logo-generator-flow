@@ -4,9 +4,10 @@
 > ending in `.vectorcraft` in addition to `.svg`, so the VectorCraft file is
 > the single source of truth and no manual export + slot-edit step is needed.
 >
-> Status: **analysis complete, not implemented.** Everything below was
-> verified against `Borg-Collective_template.vectorcraft` (VectorCraft
-> 0.23.0) and the current codebase on 2026-11-12.
+> Status: **not implemented, no longer blocked.** Analysed 2026-11-12 with
+> VectorCraft 0.23.0. Reviewed 2026-12-27: `vectorcraft-cli` is installed and
+> the export was verified (§7). Do `README.todo.xmlparse.md` first; it moves
+> the fill code to a package that `internal/render` can import.
 
 ---
 
@@ -85,11 +86,11 @@ Element **names survive export as SVG `id`s** (already proven:
 
 | Machinery | Location | Reuse |
 | --------- | -------- | ----- |
-| `templateFill(svg, mapping)` | `edit.go:598` | figures → `<image href="{{slot}}">` at bbox; `<text>` → slots distributed over tspans. **The whole slot-injection step is done.** |
-| `analyzeTemplate(svg)` | `edit.go:542` | inventories `id`'d elements + bboxes → powers auto-mapping |
-| `templateFillValidate` | `edit.go:725` | mapping validation (`textN`/`imageN` keys) |
-| `toolPath`, `run` | `render.go` | external-binary plumbing (resvg/cwebp/avifenc pattern) |
-| `ToolConfig` struct | `config.go` | add `vectorcraft` path field |
+| `templateFill(svg, mapping, fps)` | `internal/server/server.go` | figures → `<image href="{{slot}}">` at bbox; `<text>` → slots distributed over tspans. **The whole slot-injection step is done.** |
+| `analyzeTemplate(svg)` | `internal/server/server.go` | inventories `id`'d elements + bboxes → powers auto-mapping |
+| `templateFillValidate` | `internal/server/server.go` | mapping validation (`textN`/`imageN` keys) |
+| `toolPath`, `run` | `internal/render/render.go` | external-binary plumbing (resvg/cwebp/avifenc pattern) |
+| `ToolConfig` struct | `internal/config/config.go` | add `vectorcraft` path field |
 | Fake-tool test stubs | `render_test.go` etc. | convention: stub binary writes canned output |
 
 ## 4. Options evaluated
@@ -118,18 +119,12 @@ existing merge (styledText, data-URIs) → resvg → PNG/WebP/AVIF/JPEG
 
 Everything downstream of the slotted SVG is **untouched**.
 
-### Toolchain on this machine (verified)
+### Toolchain on this machine (verified 2026-12-27)
 
-- `/Applications/VectorCraft.app` v0.23.0 installed; bundle contains **only**
-  the GUI binary. `vectorcraft-cli` is a separate binary in their `apps/`
-  workspace — **not installed** (`cargo build -p vectorcraft-cli` or a
-  release build needed).
-- GUI binary has a fallback automation channel:
-  `VectorCraft --control <port>` → localhost **JSON-lines control server**
-  (with `--automation-read-root`/`--automation-write-root` sandboxing);
-  `engine.execute file.export.svg` accepts `{styling, outlineText,
-  objectIds, decimals, minify, embedFonts, …}`. Works today but spawns the
-  GUI — prefer `vectorcraft-cli` when available.
+- `vectorcraft-cli` 0.25.1 is on `PATH` (`~/.local/bin`), and VectorCraft.app
+  0.27.0 also bundles one in `Contents/MacOS/`. Both
+  give byte-identical SVG for our file.
+- The `--control` server of the GUI binary is not needed.
 
 ### New code sketch
 
@@ -148,15 +143,17 @@ func resolveTemplate(c Config) ([]byte, error) {
 }
 
 // exportVectorcraft mirrors svgToPNG: build args, run(), wrap error.
-// EXACT CLI SYNTAX UNVERIFIED — see §7 first task.
+// args: --safe-mode convert <in.vectorcraft> <out.svg>
 
 // slotMapping: names in the slots layer equal slot names → {name: name};
 // otherwise fall back to c.Slots (optional config map) or analyzeTemplate
 // candidates for the editor's "map template" flow.
 ```
 
-Wire-in point: wherever the template file is read before merge (one call
-site swap, ~10 LoC). `ToolConfig` gains `Vectorcraft string \`json:"vectorcraft"\``.
+Wire-in points: the template is read in **five** places — `render.Template`,
+the unused-slot note in `render.Site`, and `site`/`tplAnalyze`/`tplFill` in the
+server.
+`tplFill` also derives its output name from the template's extension. `ToolConfig` gains `Vectorcraft string \`json:"vectorcraft"\``.
 
 ## 6. Slot contract — the dedicated-layer convention
 
@@ -178,30 +175,33 @@ Bonus trick for text: a VectorCraft text object may literally contain
 `{{text1}}` — exported SVG then needs **no fill pass at all** for text
 (`templateFill` still required to turn figure rects into `<image>`).
 
-## 7. Verification tasks before coding
+## 7. Verification results (2026-12-27)
 
-1. **Get `vectorcraft-cli`** and confirm headless export:
-   `vectorcraft-cli export Borg-Collective_template.vectorcraft --format svg -o /tmp/t.svg`
-   (exact flags TBD — `vectorcraft-cli --help`). Confirm `objectIds`
-   preserves `Center`/`TagLine`/`UI change` as SVG ids, and check
-   `decimals`/`minify` defaults.
-2. If no CLI release exists → decide: build from source (cargo), or use
-   `--control` protocol on the GUI binary (session API, heavier).
-3. Confirm resvg renders the CLI-exported SVG identically to the committed
-   `assets/templates/borg-collective.svg` (fonts: file styles say *Source Sans 3*;
-   `render.fontFamily` overrides all `font-family` decls anyway).
-4. Decide temp vs. cache: export to `os.MkdirTemp` per run (simple,
-   mirrors current temp-SVG flow for resvg) — no caching needed at this
-   render size.
+1. **Export works headless.** There is no `export` subcommand; the syntax is:
+   `vectorcraft-cli --safe-mode convert in.vectorcraft out.svg`
+   (`--safe-mode` skips plug-ins). It takes under half a second, two runs were
+   byte-identical, and it prints a JSON line with a `warnings` array.
+2. **Ids survive** by default: `Center`, `TopLeft`, `TopRight`, `LowerLeft`,
+   `LowerRight`, `name`, `TagLine`, `github-path`. The layer `UI change`
+   becomes `id="UI_change" data-name="UI change"`. The domain text has no id.
+3. **`templateFill` works on the export unchanged.** Rendered with a real
+   config, the geometry matches `assets/templates/borg-collective.svg`.
+   Letter-spaced centred text sits 1–1.5 px further right, because the CLI now
+   writes an `x` offset for the letter spacing. Outputs of existing sites will
+   change by that much.
+4. **Temp or cache:** export to a temp dir on every CLI run. The editor
+   re-renders while the user types, so cache there by file modification time.
 
 ## 8. Implementation checklist
 
-- [ ] `vectorcraft-cli` available; syntax verified (§7.1)
+- [x] `vectorcraft-cli` available; syntax verified (§7.1)
+- [ ] fill code moved out of `internal/server` (`README.todo.xmlparse.md`)
 - [ ] `ToolConfig.Vectorcraft` + `toolPath` entry; error message mirrors
       `missing tool(s)` convention (README: `brew install …`)
 - [ ] `vectorcraft.go`: `resolveTemplate`, `exportVectorcraft`, `slotMapping`
 - [ ] render path calls `resolveTemplate` for both CLI and `-ui` editor
-- [ ] `templateFill` reuse — confirm exported `id` attrs match (objectIds)
+- [x] `templateFill` reuse — exported `id` attrs match (§7.2)
+- [ ] fail on a non-empty `warnings` array in the CLI's JSON output
 - [ ] tests: fake `vectorcraft-cli` stub writing canned SVG; mapping tests
       for name==slot convention + `slots` map + missing-layer error
 - [ ] `configs/` schema doc + README section (`.vectorcraft` templates,
