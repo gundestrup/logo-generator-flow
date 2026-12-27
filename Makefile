@@ -53,7 +53,7 @@ lint:
 # govulncheck reports reachable Go vulnerability advisories; needs network
 # access to the Go vuln database, so it is separate from `check`.
 vuln-check:
-	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+	go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 # deps-check lists modules with updates available — review before each
 # release bump.

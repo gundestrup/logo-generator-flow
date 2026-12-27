@@ -69,10 +69,19 @@ func Site(cfg config.Config, outDir string, progress ...func(string)) error {
 	emit(svgPath)
 
 	wanted := formatsSet(cfg.Output.Formats)
-	if !wanted["png"] && !wanted["jpg"] && !wanted["webp"] && !wanted["avif"] {
-		return nil
+	if wanted["png"] || wanted["jpg"] || wanted["webp"] || wanted["avif"] {
+		if err := renderRasters(cfg, wanted, stem, svgPath, emit); err != nil {
+			return err
+		}
 	}
-	return renderRasters(cfg, wanted, stem, svgPath, emit)
+	// Embed @font-face last so resvg sees a clean SVG — it can't parse the
+	// rules anyway and warns per rule.
+	// #nosec G306 G703 -- svgPath is built from the output stem above;
+	// generated web assets are intentionally world-readable.
+	if err := os.WriteFile(svgPath, embedUsedFonts(svg, cfg), 0o644); err != nil {
+		return fmt.Errorf("embed fonts: %w", err)
+	}
+	return nil
 }
 
 func formatsSet(formats []string) map[string]bool {
@@ -118,17 +127,6 @@ func renderRasters(cfg config.Config, wanted map[string]bool, stem, svgPath stri
 		if err := os.Remove(pngPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
-	}
-	// Embed @font-face last so resvg sees a clean SVG — it can't parse the
-	// rules anyway and warns per rule.
-	svg, err := os.ReadFile(svgPath) // #nosec G304 -- path built from stem above
-	if err != nil {
-		return err
-	}
-	// #nosec G306 G703 -- svgPath is built from the output stem above;
-	// generated web assets are intentionally world-readable.
-	if err := os.WriteFile(svgPath, embedUsedFonts(svg, cfg), 0o644); err != nil {
-		return fmt.Errorf("embed fonts: %w", err)
 	}
 	return nil
 }

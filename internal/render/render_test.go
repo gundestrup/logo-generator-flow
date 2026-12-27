@@ -557,3 +557,46 @@ func TestEmbedUsedFonts(t *testing.T) {
 		t.Fatal("self-closing svg should be unchanged")
 	}
 }
+
+// TestSiteEmbedsFonts covers both paths through Site: SVG-only output must
+// carry its fonts too, and resvg must still see the SVG without the rules.
+func TestSiteEmbedsFonts(t *testing.T) {
+	dir := t.TempDir()
+	fdir := filepath.Join(dir, "fonts")
+	testutil.MustMkdir(t, fdir)
+	testutil.MakeFont(t, fdir, "used.ttf", "EmbedFam")
+	tpl := filepath.Join(dir, "t.svg")
+	testutil.WriteFile(t, tpl, `<svg xmlns="x"><text font-family="EmbedFam">{{text1}}</text></svg>`)
+
+	// Fails when any argument is a file that already has @font-face rules.
+	resvg := filepath.Join(dir, "resvg")
+	script := "#!/bin/sh\nfor last; do grep -qs -- '@font-face' \"$last\" && exit 1; done\ntouch \"$last\"\n"
+	// #nosec G306 -- fake tool script must be executable.
+	if err := os.WriteFile(resvg, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, formats := range [][]string{{"svg"}, {"svg", "png"}} {
+		t.Run(strings.Join(formats, "+"), func(t *testing.T) {
+			cfg := config.Config{
+				Template: tpl,
+				Text:     map[string]config.TextSlot{"text1": {Value: "x"}},
+				Render:   config.RenderConfig{FontsDir: fdir},
+				Tools:    config.ToolConfig{Resvg: resvg},
+			}
+			cfg.ApplyDefaults()
+			cfg.Output.Formats = formats
+			out := filepath.Join(t.TempDir(), "site")
+			if err := Site(cfg, out); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(out, "logo.svg")) // #nosec G304 -- test output in a private t.TempDir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if n := strings.Count(string(got), "@font-face{font-family:'EmbedFam'"); n != 1 {
+				t.Fatalf("got %d @font-face rules, want 1", n)
+			}
+		})
+	}
+}
