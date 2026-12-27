@@ -70,7 +70,8 @@ parseColor, slot unmarshalers and recolorSVG.
   semgrep (registry `p/golang` + `p/security-audit`).
 - `hooks/pre-push`: `make check`, `frontend-check`, `semgrep`, `vuln-check`.
 - `SKIP_HOOKS=1` and `SEMGREP_SKIP=1` are the documented escape hatches.
-- CI (`.github/workflows/ci.yml`): all actions pinned to commit SHAs,
+- CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`,
+  not on other branches or tags. All actions pinned to commit SHAs,
   containers digest-pinned through the AWS public mirror
   (`golang:1.27.5-trixie`, `node:26.15.1`); Semgrep runs via pinned
   `pipx install semgrep==1.190.0`. govulncheck is a hard gate. SonarCloud

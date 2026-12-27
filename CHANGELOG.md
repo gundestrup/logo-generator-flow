@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - npm dev-deps: `prettier` 3.9.10 → 3.10.3, `@biomejs/biome` 2.6.6 →
   2.6.11 (`biome.json` `$schema` updated to match), `@alpinejs/csp`
   3.17.5 → 3.17.6.
+- CI runs on pull requests and on pushes to `main`, no longer on every branch
+  push, so each pull request commit is tested once.
 - CI tools: Node image 26.12.1 → 26.15.1, `golangci-lint` 2.15.0 → 2.16.0,
   `semgrep` 1.181.0 → 1.190.0, `govulncheck` 1.9.0 → 1.11.0 (also in the
   `Makefile`), `golangci-lint-action` 9.3.0 → 10.0.0,

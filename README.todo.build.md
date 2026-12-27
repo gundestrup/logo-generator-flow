@@ -10,14 +10,14 @@ no GitHub Releases and no artifacts — users must `go build` themselves.
 
 ## Current state
 
-| Piece               | Status                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------- |
-| Binary              | pure Go, zero CGO → cross-compiles for any GOOS/GOARCH from one machine                                 |
-| Version injection   | `-ldflags "-s -w -X main.version=$(VERSION)"` via `Makefile` / `make build`                             |
-| Version consistency | `scripts/check-version.sh` enforces VERSION ↔ package.json ↔ CHANGELOG (in `make check`)                |
-| Release trigger     | none — `ci.yml` runs on `push`/`pull_request` only; tags are made by hand; no GitHub Release is created |
-| Build matrix        | none — CI tests on `golang:1.27.5-trixie` (linux/amd64 container) only                                  |
-| Artifacts           | none — no GoReleaser config, no `dist/`, no checksums                                                   |
+| Piece               | Status                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Binary              | pure Go, zero CGO → cross-compiles for any GOOS/GOARCH from one machine                                                      |
+| Version injection   | `-ldflags "-s -w -X main.version=$(VERSION)"` via `Makefile` / `make build`                                                  |
+| Version consistency | `scripts/check-version.sh` enforces VERSION ↔ package.json ↔ CHANGELOG (in `make check`)                                     |
+| Release trigger     | none — `ci.yml` runs on pull requests and pushes to `main`, not on tags; tags are made by hand; no GitHub Release is created |
+| Build matrix        | none — CI tests on `golang:1.27.5-trixie` (linux/amd64 container) only                                                       |
+| Artifacts           | none — no GoReleaser config, no `dist/`, no checksums                                                                        |
 
 ## Runtime dependency caveat
 

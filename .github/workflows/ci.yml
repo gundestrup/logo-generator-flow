@@ -1,7 +1,10 @@
 name: CI
 
+# Branches are tested through their pull request. Running on their pushes too
+# would pull every container twice and hit the mirror's anonymous data limit.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
