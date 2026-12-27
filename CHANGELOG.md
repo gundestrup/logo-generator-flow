@@ -51,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `semgrep` 1.181.0 → 1.190.0, `govulncheck` 1.9.0 → 1.11.0 (also in the
   `Makefile`), `golangci-lint-action` 9.3.0 → 10.0.0,
   `sonarqube-scan-action` 8.5.1 → 9.0.0.
+- CI: the `quality` job installs Go with `setup-go` instead of pulling the Go
+  image, which failed when the AWS mirror's anonymous data limit was reached.
 
 ## [0.5.2] - 2026-11-14
 

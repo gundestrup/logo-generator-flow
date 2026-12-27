@@ -267,7 +267,7 @@ Git hooks live in `hooks/` (`pre-commit`: staged gofmt/vet/prettier/semgrep;
 hatches.
 
 CI (`.github/workflows/ci.yml`) runs the same gates with every action pinned
-to a commit SHA and containers digest-pinned: `make check` + svg-only smoke
+to a commit SHA and the Node container digest-pinned: `make check` + svg-only smoke
 test, coverage (Codecov + optional SonarCloud via `SONAR_TOKEN` — Dependabot
 PRs need a Dependabot-scope secret), golangci-lint + govulncheck, semgrep,
 the real-tool integration test, the editor smoke test, and the frontend job
