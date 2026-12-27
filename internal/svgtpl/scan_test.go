@@ -164,6 +164,13 @@ func TestAnalyzeText(t *testing.T) {
 	}
 }
 
+func TestAnalyzeLongText(t *testing.T) {
+	e := elements(t, `<svg><text>`+strings.Repeat("é", 41)+`</text></svg>`)[0]
+	if e.Text != strings.Repeat("é", 40) {
+		t.Fatalf("label = %q", e.Text)
+	}
+}
+
 func TestAnalyzeViewBox(t *testing.T) {
 	for in, want := range map[string][]string{
 		`viewBox="0 0 10 20"`:       {"0", "0", "10", "20"},
@@ -181,6 +188,7 @@ func TestAnalyzeViewBox(t *testing.T) {
 func TestInvalidTemplate(t *testing.T) {
 	for svg, want := range map[string]string{
 		"<svg>\n<g><rect></g></svg>":    "line 2: <rect> is closed by </g>",
+		"<svg><x:g></svg>":              "<x:g> is closed by </svg>",
 		"<svg>\n<g>":                    "line 2: <g> is not closed",
 		"<svg></svg></g>":               "line 1: </g> without an open tag",
 		"<svg/><svg/>":                  "line 1: <svg> where a single <svg> root element is expected",

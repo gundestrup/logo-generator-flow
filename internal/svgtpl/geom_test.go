@@ -62,15 +62,16 @@ func TestPathBox(t *testing.T) {
 
 func TestShapeBox(t *testing.T) {
 	for shape, want := range map[string][4]float64{
-		`<polyline points="-1-2-3-4"/>`:                           {-3, -4, 2, 2},
-		`<polygon points=".5.5 1.5,2.5 9"/>`:                      {.5, .5, 1, 2},
-		`<line x1="9" y1="5" x2="1" y2="5"/>`:                     {1, 5, 8, 1},
-		`<rect x="1px" y=".5" width="72pt" height="1in"/>`:        {1, .5, 96, 96},
-		`<rect x="1" width="50%" height="2em"/>`:                  {1, 0, 0, 0},
-		`<rect x="1e999" width="5" height="5"/>`:                  {},
-		`<rect x="-0" width="0.1" height="5"/>`:                   {0, 0, .1, 5},
-		`<text x="10 20" y="30" font-size="10pt">abcde</text>`:    {10, 18, 40, 16},
-		`<text x="9" y="9" font-size="2em" text-anchor="start"/>`: {9, 9 - 21.6, 24, 28.8},
+		`<polyline points="-1-2-3-4"/>`:                                       {-3, -4, 2, 2},
+		`<polygon points=".5.5 1.5,2.5 9"/>`:                                  {.5, .5, 1, 2},
+		`<line x1="9" y1="5" x2="1" y2="5"/>`:                                 {1, 5, 8, 1},
+		`<rect x="1px" y=".5" width="72pt" height="1in"/>`:                    {1, .5, 96, 96},
+		`<rect x="1" width="50%" height="2em"/>`:                              {1, 0, 0, 0},
+		`<rect x="1e999" width="5" height="5"/>`:                              {},
+		`<rect x="-0" width="0.1" height="5"/>`:                               {0, 0, .1, 5},
+		`<text x="10 20" y="30" font-size="10pt">abcde</text>`:                {10, 18, 40, 16},
+		`<text x="50" y="9" font-size="10" text-anchor="middle">abcde</text>`: {35, 0, 30, 12},
+		`<text x="9" y="9" font-size="2em" text-anchor="start"/>`:             {9, 9 - 21.6, 24, 28.8},
 	} {
 		checkBox(t, shape, elements(t, `<svg>`+shape+`</svg>`)[0], want)
 	}
