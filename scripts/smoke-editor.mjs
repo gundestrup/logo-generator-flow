@@ -8,7 +8,14 @@
 //
 // Env: CHROME_BIN overrides browser discovery, SMOKE_SITE sets the site.
 import { spawn, execSync } from "node:child_process";
-import { mkdtempSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -53,7 +60,21 @@ function chromeBin() {
 }
 
 // ---- editor server ---------------------------------------------------------
-const server = spawn(BIN, ["-ui"], { stdio: ["ignore", "pipe", "pipe"] });
+// Runs on a temporary copy of the site config and output folder: the checks
+// below save, rename and delete for real. Templates and images still come
+// from the repo. Output is SVG-only, so no converter tools are needed.
+const work = mkdtempSync(join(tmpdir(), "smoke-site-"));
+const cfgPath = (name) => join(work, "configs", `${name}.json`);
+const readCfg = (name) => JSON.parse(readFileSync(cfgPath(name), "utf8"));
+mkdirSync(join(work, "configs"));
+const seed = JSON.parse(readFileSync(`configs/${SITE}.json`, "utf8"));
+seed.output = { ...seed.output, formats: ["svg"] };
+writeFileSync(cfgPath(SITE), JSON.stringify(seed, null, 2));
+const server = spawn(
+  BIN,
+  ["-ui", "-configs", join(work, "configs"), "-out", join(work, "output")],
+  { stdio: ["ignore", "pipe", "pipe"] },
+);
 const srvOut = [];
 server.stdout.on("data", (d) => srvOut.push(String(d)));
 server.stderr.on("data", (d) => srvOut.push(String(d)));
@@ -293,7 +314,115 @@ try {
   );
   await ev(`(()=>{const a=${app};a.mapOpen=false})()`);
 
-  // -- 7. zero JS errors -------------------------------------------------------
+  // -- 7. edit → apply → save ---------------------------------------------------
+  // Drives the real textarea and buttons, so broken bindings fail too.
+  const until = async (fn) => {
+    for (let i = 0; i < 40; i++) {
+      try {
+        if (await fn()) return true;
+      } catch {
+        /* file not written yet — retry */
+      }
+      await sleep(100);
+    }
+    return false;
+  };
+  const click = (label) =>
+    ev(
+      `(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===${JSON.stringify(label)}&&b.offsetParent);b?.click();return !!b})()`,
+    );
+  const genText = `document.querySelector('[x-ref=gen]').textContent`;
+  const EDITED = "Smoke & <Test>";
+  await ev(
+    `(()=>{const a=${app};a.openEditor(a.regions.find(e=>e.slot==='text1'))})()`,
+  );
+  const typed = await until(() =>
+    ev(
+      `(()=>{const t=document.querySelector('[x-ref=seText]');if(!t?.offsetParent)return false;t.value=${JSON.stringify(EDITED)};t.dispatchEvent(new Event('input',{bubbles:true}));return true})()`,
+    ),
+  );
+  check(
+    "typing in the slot editor updates the preview",
+    typed &&
+      (await until(async () => (await ev(genText))?.includes(EDITED))) &&
+      readCfg(SITE).text.text1 === seed.text.text1,
+  );
+  check(
+    "apply puts the edit in the config",
+    (await click("apply")) &&
+      (await until(() =>
+        ev(
+          `JSON.parse(${app}.configText).text.text1===${JSON.stringify(EDITED)}`,
+        ),
+      )),
+  );
+  check(
+    "save writes the config file",
+    (await click("save")) &&
+      (await until(() => readCfg(SITE).text.text1 === EDITED)) &&
+      (await until(() => ev(`!${app}.cfgDirty()`))),
+  );
+
+  await ev(
+    `(()=>{const c=[...document.querySelectorAll('#slot-editor input[type=color]')].at(-1);c.value='#ff0000';c.dispatchEvent(new Event('input',{bubbles:true}))})()`,
+  );
+  check(
+    "picking a color adds it to the slot",
+    (await until(() => click("apply"))) &&
+      (await until(() =>
+        ev(
+          `(()=>{const t=JSON.parse(${app}.configText).text.text1;return t.color==='#ff0000'&&t.text===${JSON.stringify(EDITED)}})()`,
+        ),
+      )),
+  );
+
+  // -- 8. render ----------------------------------------------------------------
+  const outSvg = join(work, "output", seed.name, "logo.svg");
+  check(
+    "render writes the output and lists it",
+    (await click("render all formats")) &&
+      (await until(() =>
+        readFileSync(outSvg, "utf8").includes("Smoke &amp; &lt;Test&gt;"),
+      )) &&
+      (await until(() =>
+        ev(
+          `${app}.filesList.includes(${JSON.stringify(`${seed.name}/logo.svg`)})`,
+        ),
+      )),
+  );
+
+  // -- 9. duplicate, rename, delete ----------------------------------------------
+  // prompt()/confirm() would block the page; answer them from here.
+  const siteIs = (name) => ev(`${app}.site===${JSON.stringify(name)}`);
+  await ev(
+    `window.prompt=()=>'smoke-copy';window.confirm=()=>true;void ${app}.dupSite()`,
+  );
+  check(
+    "duplicate creates and opens a copy",
+    (await until(() => siteIs("smoke-copy"))) &&
+      readCfg("smoke-copy").name === "smoke-copy" &&
+      existsSync(cfgPath(SITE)),
+  );
+  await ev(`window.prompt=()=>'smoke-new';void ${app}.renameSite()`);
+  check(
+    "rename moves the config",
+    (await until(() => siteIs("smoke-new"))) &&
+      readCfg("smoke-new").name === "smoke-new" &&
+      !existsSync(cfgPath("smoke-copy")),
+  );
+  await ev(`window.confirm=()=>false;void ${app}.deleteSite()`);
+  await sleep(300);
+  check("cancelled delete keeps the config", existsSync(cfgPath("smoke-new")));
+  await ev(`window.confirm=()=>true;void ${app}.deleteSite()`);
+  check(
+    "delete removes the config and opens another",
+    (await until(() => siteIs(SITE))) &&
+      !existsSync(cfgPath("smoke-new")) &&
+      existsSync(cfgPath(SITE)),
+  );
+  await sleep(500); // let the last site load finish before counting errors
+
+  // -- 10. zero JS errors ------------------------------------------------------
   check(
     "zero console errors / exceptions",
     jsErrors.length === 0,
@@ -302,6 +431,7 @@ try {
 } finally {
   chrome.kill();
   server.kill();
+  rmSync(work, { recursive: true, force: true });
 }
 
 if (fails.length) {

@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Project skills for coding agents in the tool-neutral `.agents/skills/`
   folder: site configs, render pipeline, editor UI, and releases.
   `.claude/skills` is a symlink to it, and `AGENTS.md` lists them.
+- Tests for the exact converter command lines, JPEG background, config
+  defaults, server path guards, `/fonts.css` and file errors.
+- `make integration` and a CI job that render through the real `resvg`,
+  `cwebp` and `avifenc`; a missing tool fails instead of skipping.
+- `make smoke` now also edits, saves, renders, duplicates, renames and
+  deletes, on a temporary copy of the config.
 
 ### Security
 
@@ -23,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
   rules. Embedding was skipped unless a raster format was also requested.
+- Editor: applying a text edit no longer adds `"color": "#ffffff"` to a slot
+  without a color, which overrode the template's text color.
+- Editor: duplicate and rename open the new config. With `?site=` in the URL
+  the editor jumped back to the original, so later edits went there.
 - The editor ships `@alpinejs/csp` 3.17.6; the vendored copy had stayed at
   3.17.5 when `package.json` was bumped.
 - CI: Go/Node job images now pull the same digest-pinned official images

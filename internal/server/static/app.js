@@ -146,7 +146,8 @@ document.addEventListener("alpine:init", () => {
       this.statusCls = msg ? (ok ? "ok" : "err") : "";
     },
 
-    async loadSites() {
+    // Opens `want` when given, else the ?site= deep link, else the first.
+    async loadSites(want) {
       let d;
       try {
         d = await j("GET", "/api/sites");
@@ -158,14 +159,14 @@ document.addEventListener("alpine:init", () => {
         return;
       }
       this.sites = d.sites;
-      this.$nextTick(() => {
-        const q = new URLSearchParams(location.search).get("site");
-        const hit = d.sites.find((s) => s.file === q) || d.sites[0];
-        if (hit) {
-          this.site = hit.file;
-          void this.loadSite(hit.file);
-        }
-      });
+      // The <select> needs its new options before `site` can point at one.
+      await this.$nextTick();
+      const q = want || new URLSearchParams(location.search).get("site");
+      const hit = d.sites.find((s) => s.file === q) || d.sites[0];
+      if (hit) {
+        this.site = hit.file;
+        await this.loadSite(hit.file);
+      }
     },
 
     async loadSite(name) {
@@ -290,7 +291,7 @@ document.addEventListener("alpine:init", () => {
       const v = this.draft.value;
       if (this.draft.kind === "text") {
         o.text ||= {};
-        o.text[this.draft.slot] = v.color
+        o.text[this.draft.slot] = v.colored
           ? { text: v.text, color: v.color }
           : v.text;
       } else {
@@ -342,6 +343,9 @@ document.addEventListener("alpine:init", () => {
                 typeof cur === "object" && cur
                   ? cur.color || "#ffffff"
                   : "#ffffff",
+              // The picker always shows a color; only write one that the
+              // config had or the user picked, else the template's applies.
+              colored: !!cur?.color,
             }
           : {
               src: this.imgSrc(cur),
@@ -385,6 +389,10 @@ document.addEventListener("alpine:init", () => {
     },
     changed() {
       void this.preview();
+    },
+    colorPicked() {
+      this.dv.colored = true;
+      this.changed();
     },
 
     sw(pre, post) {
@@ -710,9 +718,7 @@ document.addEventListener("alpine:init", () => {
           "POST",
           `/api/duplicate?name=${encodeURIComponent(this.site)}&to=${encodeURIComponent(to)}`,
         );
-        await this.loadSites();
-        this.site = to;
-        await this.loadSite(to);
+        await this.loadSites(to);
         this.status(`duplicated → configs/${to}.json`, true);
       } catch (e) {
         this.status(e.message, false);
@@ -727,9 +733,7 @@ document.addEventListener("alpine:init", () => {
           "POST",
           `/api/rename?name=${encodeURIComponent(this.site)}&to=${encodeURIComponent(to)}`,
         );
-        await this.loadSites();
-        this.site = to;
-        await this.loadSite(to);
+        await this.loadSites(to);
         this.status(`renamed → configs/${to}.json`, true);
       } catch (e) {
         this.status(e.message, false);
@@ -746,9 +750,6 @@ document.addEventListener("alpine:init", () => {
       try {
         await j("POST", `/api/delete?name=${encodeURIComponent(this.site)}`);
         await this.loadSites();
-        const next = this.sites[0]?.file;
-        this.site = next || "";
-        if (next) await this.loadSite(next);
         this.status("config deleted", true);
       } catch (e) {
         this.status(e.message, false);

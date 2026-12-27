@@ -58,4 +58,7 @@ make smoke
 
 `make smoke` drives headless Chrome and fails on any console error. Set
 `CHROME_BIN` if Chrome is not found. Go tests cannot see Alpine errors, so run
-it for every change to `index.html` or `app.js`.
+it for every change to `index.html` or `app.js`, and add a check for new
+behaviour. It works on a temporary copy of `configs/acme.json`, so it may save
+and delete. It leaves out **map template → apply**, which writes to
+`assets/templates/`.
