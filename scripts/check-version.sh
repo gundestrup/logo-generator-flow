@@ -1,7 +1,7 @@
 #!/bin/sh
-# Drift check: VERSION, package.json version, and the latest dated
-# CHANGELOG section must agree. Optional arg: a release tag (vX.Y.Z)
-# that must also match.
+# Drift check: VERSION, the package.json and package-lock.json versions, the
+# README badge and the latest dated CHANGELOG section must agree. Optional
+# arg: a release tag (vX.Y.Z) that must also match.
 set -eu
 
 fail() { echo "version-check: $1" >&2; exit 1; }
@@ -14,6 +14,11 @@ esac
 
 pkg=$(grep '"version"' package.json | head -1 | sed 's/.*"\([0-9][0-9.]*\)".*/\1/')
 [ "$v" = "$pkg" ] || fail "VERSION ($v) != package.json ($pkg)"
+
+# The lockfile repeats the version twice before its first dependency.
+lock=$(sed '/"node_modules\//,$d' package-lock.json |
+  sed -n 's/^ *"version": "\([^"]*\)".*/\1/p' | tr '\n' ' ')
+[ "$lock" = "$v $v " ] || fail "VERSION ($v) != package-lock.json ($lock)"
 
 latest=$(grep -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | head -1 | tr -d '[]# ')
 [ "$v" = "$latest" ] || fail "VERSION ($v) != latest CHANGELOG section ($latest)"

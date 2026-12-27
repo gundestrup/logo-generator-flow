@@ -99,11 +99,11 @@ demo-media:
 frontend-check:
 	npm run check
 
-# VERSION vs package.json vs latest CHANGELOG section.
+# VERSION vs package.json, package-lock.json, README badge and CHANGELOG.
 version-check:
 	sh scripts/check-version.sh
 
-# Release bump: make bump V=x.y.z — writes VERSION + package.json +
+# Release bump: make bump V=x.y.z — writes VERSION + package.json + lockfile +
 # README badge + CHANGELOG section, then runs version-check.
 bump:
 	@test -n "$(V)" || { echo "usage: make bump V=x.y.z" >&2; exit 1; }

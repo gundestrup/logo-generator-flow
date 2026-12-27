@@ -9,8 +9,8 @@ description: Use when preparing a release or updating dependencies in this repo 
 
 1. Collect user-facing changes under `## [Unreleased]` in `CHANGELOG.md`.
 2. Run `make ready` (needs network), `make smoke` and `make dist`.
-3. Run `make bump V=x.y.z`. It writes `VERSION`, `package.json`, the README
-   badge and the dated changelog heading. Do not edit those by hand.
+3. Run `make bump V=x.y.z`. It writes `VERSION`, `package.json`,
+   `package-lock.json`, the README badge and the dated changelog heading. Do not edit those by hand.
 4. Review the diff. `make version-check` must pass.
 5. Commit, tag `vx.y.z` and push **only when the owner asks**.
 

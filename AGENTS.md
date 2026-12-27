@@ -53,7 +53,7 @@ make run             # build + render all configs/*.json
 make demo            # render sites + serve GUI demo on :8080
 make edit            # browser editor — live JSON editing on 127.0.0.1:8181
 make demo-media      # rebuild docs/assets/demo media (Chrome + ffmpeg + img2webp)
-make bump V=x.y.z    # release bump: VERSION + package.json + README badge + CHANGELOG
+make bump V=x.y.z    # release bump: VERSION + package.json + lockfile + README badge + CHANGELOG
 make install-hooks   # point core.hooksPath at hooks/ (run once per clone)
 ```
 
@@ -85,7 +85,8 @@ round trip (`internal/svgtpl`).
 ## Conventions
 
 - `VERSION` is the app version source; injected via
-  `-ldflags -X main.version`. Keep it, `package.json.version`, and the latest
+  `-ldflags -X main.version`. Keep it, the `package.json` and
+  `package-lock.json` versions, and the latest
   dated `CHANGELOG.md` section in sync — `make version-check` enforces it.
 - Layout is `cmd/logo-generator` (thin main) + `internal/{cli,config,fonts,render,server,svgtpl,testutil}`.
   The editor UI is `internal/server/static/` embedded via `//go:embed`;
