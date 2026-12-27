@@ -161,8 +161,8 @@ document.addEventListener("alpine:init", () => {
       this.sites = d.sites;
       // The <select> needs its new options before `site` can point at one.
       await this.$nextTick();
-      const q = want || new URLSearchParams(location.search).get("site");
-      const hit = d.sites.find((s) => s.file === q) || d.sites[0];
+      const target = want || new URLSearchParams(location.search).get("site");
+      const hit = d.sites.find((s) => s.file === target) || d.sites[0];
       if (hit) {
         this.site = hit.file;
         await this.loadSite(hit.file);
@@ -345,7 +345,7 @@ document.addEventListener("alpine:init", () => {
                   : "#ffffff",
               // The picker always shows a color; only write one that the
               // config had or the user picked, else the template's applies.
-              colored: !!cur?.color,
+              colored: Boolean(cur?.color),
             }
           : {
               src: this.imgSrc(cur),

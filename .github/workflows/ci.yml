@@ -117,7 +117,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends webp libavif-bin
       - name: Install resvg (checksum-pinned release)
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/resvg.tar.gz" \
+          curl --proto '=https' --tlsv1.2 -fsSL -o "$RUNNER_TEMP/resvg.tar.gz" \
             "https://github.com/linebender/resvg/releases/download/$RESVG_VERSION/resvg-linux-x86_64.tar.gz"
           echo "$RESVG_SHA256  $RUNNER_TEMP/resvg.tar.gz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin"
