@@ -29,21 +29,21 @@ creates the GitHub Release with the version's changelog section as notes.
 
 ## Dependency updates
 
-| Update              | Also change                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------- |
-| Go toolchain        | `go.mod`, the digest-pinned image in `ci.yml`, versions in `README.md`/`AGENTS.md` |
-| `bulma`/`@alpinejs` | `npm ci && sh scripts/vendor-ui.sh`, commit `static/vendor/`, run `make smoke`     |
-| `@biomejs/biome`    | `$schema` version in `biome.json`                                                  |
-| `semgrep`           | The version in `ci.yml` and `AGENTS.md`                                            |
+| Update              | Also change                                                                    |
+| ------------------- | ------------------------------------------------------------------------------ |
+| Go toolchain        | `go.mod` (CI reads it), versions in `README.md`/`AGENTS.md`                    |
+| `bulma`/`@alpinejs` | `npm ci && sh scripts/vendor-ui.sh`, commit `static/vendor/`, run `make smoke` |
+| `@biomejs/biome`    | `$schema` version in `biome.json`                                              |
+| `semgrep`           | The version in `ci.yml` and `AGENTS.md`                                        |
 
 - Dependabot changes only the manifest and lockfile, so its pull requests miss
   the right-hand column.
-- Dependabot does not see the Go and Node images, `golangci-lint`, `semgrep` and
+- Dependabot does not see the Node version, `golangci-lint`, `semgrep` and
   `resvg` (version and checksum) in `ci.yml`, or `govulncheck` in `ci.yml` and the `Makefile`. Compare those
   with their latest releases by hand before each release.
 - `.npmrc` holds back packages younger than 7 days and disables install
   scripts. Wait for the age limit; do not override it.
-- Pin actions to a commit SHA with a version comment, and images to a digest.
+- Pin actions to a commit SHA with a version comment.
 - Fix a govulncheck finding with an update, not by suppressing it.
 
 ## Demo media
