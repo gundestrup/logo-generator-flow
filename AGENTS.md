@@ -83,7 +83,7 @@ parseColor, slot unmarshalers and recolorSVG.
 - `VERSION` is the app version source; injected via
   `-ldflags -X main.version`. Keep it, `package.json.version`, and the latest
   dated `CHANGELOG.md` section in sync — `make version-check` enforces it.
-- Layout is `cmd/logo-generator` (thin main) + `internal/{cli,config,render,server,testutil}`.
+- Layout is `cmd/logo-generator` (thin main) + `internal/{cli,config,fonts,render,server,svgtpl,testutil}`.
   The editor UI is `internal/server/static/` embedded via `//go:embed`;
   vendored bulma/alpine-csp live in `static/vendor/` — refresh with
   `scripts/vendor-ui.sh`, never CDN. alpine-csp is a restricted parser:

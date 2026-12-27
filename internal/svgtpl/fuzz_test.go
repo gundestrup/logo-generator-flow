@@ -1,4 +1,4 @@
-package server
+package svgtpl
 
 import (
 	"strings"
@@ -24,7 +24,7 @@ line</text></svg>`,
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, svg string) {
-		els := analyzeTemplate(svg)
+		els := Analyze(svg)
 		seen := map[int]bool{}
 		mapping := map[string]string{}
 		fps := map[string]string{}
@@ -43,7 +43,7 @@ line</text></svg>`,
 				mapping["image1"] = e.ID
 			}
 		}
-		out, err := templateFill(svg, mapping, fps)
+		out, err := Fill(svg, mapping, fps)
 		if err != nil {
 			t.Fatalf("fill failed on its own analysis: %v\nsvg: %.200s", err, svg)
 		}
