@@ -14,15 +14,14 @@ pixel-identical. Images embed as base64 data URIs; remote URLs are rejected.
 
 ## Documentation index
 
-| Topic                                | Document               |
-| ------------------------------------ | ---------------------- |
-| Usage, config schema, flags, fonts   | `README.md`            |
-| Current and unreleased changes       | `CHANGELOG.md`         |
-| Planned binary-release work          | `README.todo.build.md` |
-| App version (SemVer, build-injected) | `VERSION`              |
-| Agent permission policy              | `.devin/config.json`   |
-| Project skills (all agents)          | `.agents/skills/`      |
-| Future tasks / implementation plans  | `README.todo.<topic>`  |
+| Topic                                | Document              |
+| ------------------------------------ | --------------------- |
+| Usage, config schema, flags, fonts   | `README.md`           |
+| Current and unreleased changes       | `CHANGELOG.md`        |
+| App version (SemVer, build-injected) | `VERSION`             |
+| Agent permission policy              | `.devin/config.json`  |
+| Project skills (all agents)          | `.agents/skills/`     |
+| Future tasks / implementation plans  | `README.todo.<topic>` |
 
 ## Skills
 
@@ -49,6 +48,7 @@ make smoke           # build + headless-Chrome CDP smoke of the editor UI
 make integration     # render through the real resvg/cwebp/avifenc (must be installed)
 make cover-check     # per-package coverage floor (MIN=80 default)
 make ready           # check + frontend + deps/semgrep/vuln scans (needs network)
+make dist            # release archives for all six targets in dist/ + smoke test
 make run             # build + render all configs/*.json
 make demo            # render sites + serve GUI demo on :8080
 make edit            # browser editor — live JSON editing on 127.0.0.1:8181
@@ -73,11 +73,14 @@ round trip (`internal/svgtpl`).
 - `SKIP_HOOKS=1` and `SEMGREP_SKIP=1` are the documented escape hatches.
 - CI (`.github/workflows/ci.yml`) runs on pull requests and pushes to `main`,
   not on other branches or tags. All actions pinned to commit SHAs,
-  containers digest-pinned through the AWS public mirror
-  (`golang:1.27.5-trixie`, `node:26.15.1`); Semgrep runs via pinned
+  no job containers (anonymous image pulls hit registry limits): Go comes from
+  `setup-go` with the version in `go.mod`, Node 26.15.1 from `setup-node`; Semgrep runs via pinned
   `pipx install semgrep==1.190.0`. govulncheck is a hard gate. SonarCloud
   runs only when `SONAR_TOKEN` is set (Dependabot PRs need a
   Dependabot-scope secret).
+- Releases (`.github/workflows/release.yml`) run on `v*` tags: tag/`VERSION`
+  check, race tests, `make dist`, then a separate job creates the GitHub
+  Release. Only that job has `contents: write`, and it runs no repository code.
 
 ## Conventions
 
@@ -102,6 +105,9 @@ round trip (`internal/svgtpl`).
   screenshots `docs/assets/demo.html` steps → `scripts/screencast-convert.mjs`
   assembles `docs/assets/demo/*.{png,apng,webp,avif,svg}`; working frames in
   `data/` (gitignored).
+- `scripts/package-release.sh` (`make dist`) takes its build flags from
+  `make build` and lists the archive's files by name. Never use a glob there:
+  `assets/` and `configs/` can hold private files.
 
 ## Working agreement
 

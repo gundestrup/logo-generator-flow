@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Binaries for macOS, Linux and Windows (`amd64` and `arm64`). Pushing a `v*`
+  tag tests, builds and publishes them as a GitHub Release with checksums and
+  a starter config, template and images. `make dist` builds the same archives
+  locally.
 - Project skills for coding agents in the tool-neutral `.agents/skills/`
   folder: site configs, render pipeline, editor UI, and releases.
   `.claude/skills` is a symlink to it, and `AGENTS.md` lists them.
@@ -21,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Build toolchain bumped to Go 1.27.5 (`go.mod` and the digest-pinned CI
-  container) for the December `net/http`, HTTP/2, and `encoding/json`
+- Build toolchain bumped to Go 1.27.5 (`go.mod`, which CI
+  reads) for the December `net/http`, HTTP/2, and `encoding/json`
   advisories.
 
 ### Fixed
@@ -40,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and compact numbers such as `.5` are read correctly.
 - Editor: a mapped figure passes its own `transform` on to the `<image>` that
   replaces it.
+- `-h` lists the flags and exits 0 instead of failing with `flag: help
+requested`.
+- Without a `configs/` folder the error now says where to run the program or
+  to use `-configs`.
 - SVG-only sites now get their fonts embedded in `logo.svg` as `@font-face`
   rules. Embedding was skipped unless a raster format was also requested.
 - Editor: applying a text edit no longer adds `"color": "#ffffff"` to a slot
@@ -48,10 +56,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the editor jumped back to the original, so later edits went there.
 - The editor ships `@alpinejs/csp` 3.17.6; the vendored copy had stayed at
   3.17.5 when `package.json` was bumped.
-- CI: Go/Node job images now pull the same digest-pinned official images
-  through the AWS public mirror, and the Semgrep job installs the pinned
-  release through `pipx`, avoiding anonymous Docker Hub auth/rate-limit
-  failures.
+- CI: no job pulls a container image anymore, so anonymous registry limits
+  cannot fail a run. Go and Node come from `setup-go` and `setup-node`, and
+  Semgrep from its pinned `pipx` release.
 
 ### Changed
 
@@ -63,7 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   3.17.5 → 3.17.6.
 - CI runs on pull requests and on pushes to `main`, no longer on every branch
   push, so each pull request commit is tested once.
-- CI tools: Node image 26.12.1 → 26.15.1, `golangci-lint` 2.15.0 → 2.16.0,
+- CI tools: Node 26.12.1 → 26.15.1, `golangci-lint` 2.15.0 → 2.16.0,
   `semgrep` 1.181.0 → 1.190.0, `govulncheck` 1.9.0 → 1.11.0 (also in the
   `Makefile`), `golangci-lint-action` 9.3.0 → 10.0.0,
   `sonarqube-scan-action` 8.5.1 → 9.0.0.
