@@ -433,7 +433,11 @@ func (h *handler) savedTools(site string) config.ToolConfig {
 	if err != nil {
 		return config.ToolConfig{}
 	}
-	cfg, err := config.Load(path)
+	raw, err := os.ReadFile(path) // #nosec G304 -- name is regex-validated, path joins configsPath
+	if err != nil {
+		return config.ToolConfig{}
+	}
+	cfg, err := config.Parse(raw)
 	if err != nil {
 		return config.ToolConfig{}
 	}
