@@ -66,17 +66,38 @@ func Mux(h *handler, onShutdown func()) *http.ServeMux {
 	return mux
 }
 
+// guard rejects requests another website could make through the user's
+// browser. A loopback listener alone does not stop those: a page can post to
+// 127.0.0.1, or point its own host name there (DNS rebinding) and read the
+// replies. So the Host must be the editor's own, and a cross-origin request
+// that changes anything is refused. Requests without browser headers (the
+// stale-instance shutdown, curl) pass.
+func guard(next http.Handler, addr string) http.Handler {
+	hosts := map[string]bool{addr: true}
+	if _, port, err := net.SplitHostPort(addr); err == nil {
+		hosts[net.JoinHostPort("localhost", port)] = true
+	}
+	protected := http.NewCrossOriginProtection().Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hosts[r.Host] {
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		protected.ServeHTTP(w, r)
+	})
+}
+
 // Serve starts the loopback-only browser editor: pick a site, edit its
 // JSON config, see the rendered SVG update live, and run the full raster
 // pipeline into output/<name>/ on demand.
 func Serve(configsPath, outDir, addr, version string) error {
 	h := &handler{configsPath: configsPath, outDir: outDir, version: version}
 	srv := &http.Server{} // #nosec G112 -- loopback dev tool
-	srv.Handler = Mux(h, func() {
+	srv.Handler = guard(Mux(h, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
-	})
+	}), addr)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		if !stopStaleEditor(addr) {
@@ -405,6 +426,25 @@ func (h *handler) fontIndex(dir string) map[string]string {
 	return idx
 }
 
+// savedTools returns the tools block of the config file on disk. The render
+// endpoint runs these programs, so their paths never come from the request.
+// site only selects among the files that exist; no path is built from it.
+func (h *handler) savedTools(site string) config.ToolConfig {
+	files, err := config.Files(h.configsPath)
+	if err != nil {
+		return config.ToolConfig{}
+	}
+	for _, f := range files {
+		if strings.TrimSuffix(filepath.Base(f), ".json") != site {
+			continue
+		}
+		if cfg, err := config.Load(f); err == nil {
+			return cfg.Tools
+		}
+	}
+	return config.ToolConfig{}
+}
+
 func (h *handler) renderAll(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err != nil {
@@ -416,6 +456,11 @@ func (h *handler) renderAll(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, err)
 		return
 	}
+	saved := h.savedTools(r.URL.Query().Get("name"))
+	if cfg.Tools != saved {
+		fmt.Println("editor: using the tools from the saved config; save it to change them")
+	}
+	cfg.Tools = saved
 	files := make([]string, 0, len(cfg.Output.Formats))
 	for _, f := range cfg.Output.Formats {
 		if norm := config.NormalizeFormat(f); norm != "" {

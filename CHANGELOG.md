@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- The browser editor (`-ui`) refuses requests from other websites. Before, a
+  page you visited while it was running could run a program named in the
+  posted `tools`, change or delete configs and, through DNS rebinding, read
+  files. Requests must now use the address `127.0.0.1:8181` or
+  `localhost:8181`, and cross-origin changes are rejected.
+- Rendering in the editor takes `tools` from the saved config file, not from
+  the text in the browser. Save the config to change them.
+
 ### Fixed
 
 - `make bump` also updates the version in `package-lock.json`, and

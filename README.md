@@ -259,6 +259,11 @@ config back to `configs/<name>.json`. No rasters are produced while
 editing — preview is SVG-only, so it works even without resvg/cwebp/
 avifenc installed.
 
+The editor only answers requests made to `127.0.0.1:8181` or
+`localhost:8181`, and refuses changes sent by other websites. **Render all
+formats** runs the `tools` of the saved config file, so save after changing
+them.
+
 The **site** dropdown lists each config's own `name` field (with the ⧉
 button to duplicate the current config to a new file) and accepts
 `?site=<name>` deep links. **Global settings** holds the font dropdown

@@ -29,7 +29,12 @@ already running on that port, so ask before doing that while the owner may be ed
 ## Server
 
 - Register routes in `Mux`, so tests exercise the real table.
-- The server is loopback-only. Keep the guards: `configPath` for names,
+- The server is loopback-only, which does not stop other websites. `guard`
+  (applied in `Serve`) checks the Host and rejects cross-origin changes, so
+  never serve `Mux` without it, and never change state on a `GET`.
+- Programs to run come from the config file on disk (`savedTools`), never
+  from a request.
+- Keep the other guards: `configPath` for names,
   `anchoredPath` for file paths, `http.MaxBytesReader` on bodies.
 - `POST /api/render` sends SSE frames only for `Accept: text/event-stream`.
   Keep the plain JSON response working too.
