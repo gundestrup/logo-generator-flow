@@ -787,7 +787,7 @@ document.addEventListener("alpine:init", () => {
       try {
         // SSE when the server streams: each wrote lands live instead
         // of one response after the slowest converter finishes.
-        const resp = await fetch("/api/render", {
+        const resp = await fetch(`/api/render?name=${encodeURIComponent(this.site)}`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",

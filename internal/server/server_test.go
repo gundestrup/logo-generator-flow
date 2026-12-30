@@ -785,3 +785,72 @@ func TestStaticAssets(t *testing.T) {
 		}
 	}
 }
+
+func TestGuard(t *testing.T) {
+	h := newEditTestHandler(t)
+	const addr = "127.0.0.1:8181"
+	g := guard(Mux(h, func() {}), addr)
+	for _, c := range []struct {
+		name, method, host, origin, site string
+		want                             int
+	}{
+		{"editor page", "POST", addr, "http://" + addr, "same-origin", 200},
+		{"localhost", "POST", "localhost:8181", "http://localhost:8181", "same-origin", 200},
+		{"no browser headers", "POST", addr, "", "", 200},
+		{"other website", "POST", addr, "https://evil.example", "cross-site", 403},
+		{"other website, old browser", "POST", addr, "https://evil.example", "", 403},
+		{"other local port", "POST", addr, "http://127.0.0.1:3000", "same-site", 403},
+		{"rebound host name", "POST", "evil.example:8181", "http://evil.example:8181", "same-origin", 403},
+		{"rebound read", "GET", "evil.example:8181", "", "", 403},
+	} {
+		target := "/api/preview"
+		if c.method == "GET" {
+			target = "/api/sites"
+		}
+		req := httptest.NewRequest(c.method, target, strings.NewReader(editTestConfig))
+		req.Host = c.host
+		if c.origin != "" {
+			req.Header.Set("Origin", c.origin)
+		}
+		if c.site != "" {
+			req.Header.Set("Sec-Fetch-Site", c.site)
+		}
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, req)
+		if w.Code != c.want {
+			t.Errorf("%s: status %d, want %d", c.name, w.Code, c.want)
+		}
+	}
+}
+
+func TestEditRenderUsesSavedTools(t *testing.T) {
+	h := newEditTestHandler(t)
+	posted := strings.Replace(editTestConfig, `"output"`, `"tools": {"resvg": "./posted-tool"}, "output"`, 1)
+	saved := strings.Replace(editTestConfig, `"output"`, `"tools": {"resvg": "./saved-tool"}, "output"`, 1)
+	// #nosec G306 -- test fixture file
+	if err := os.WriteFile(filepath.Join(h.configsPath, "acme.json"), []byte(saved), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.savedTools("acme").Resvg; got != "./saved-tool" {
+		t.Fatalf("saved tools = %q", got)
+	}
+	for _, name := range []string{"", "missing", "../acme"} {
+		if got := h.savedTools(name); got != (config.ToolConfig{}) {
+			t.Fatalf("savedTools(%q) = %+v", name, got)
+		}
+	}
+	// The posted tool must not run, with or without a saved config to use.
+	marker := filepath.Join(t.TempDir(), "ran")
+	// #nosec G306 -- executable test stub
+	if err := os.WriteFile("posted-tool", []byte("#!/bin/sh\n: > '"+marker+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	posted = strings.Replace(posted, `["svg"]`, `["png"]`, 1)
+	t.Setenv("PATH", t.TempDir())
+	for _, target := range []string{"/api/render", "/api/render?name=acme"} {
+		doEdit(h, "POST", target, posted)
+		if _, err := os.Stat(marker); err == nil {
+			t.Fatalf("%s ran the posted tool", target)
+		}
+	}
+}
