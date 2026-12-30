@@ -428,20 +428,21 @@ func (h *handler) fontIndex(dir string) map[string]string {
 
 // savedTools returns the tools block of the config file on disk. The render
 // endpoint runs these programs, so their paths never come from the request.
+// site only selects among the files that exist; no path is built from it.
 func (h *handler) savedTools(site string) config.ToolConfig {
-	path, err := h.configPath(site)
+	files, err := config.Files(h.configsPath)
 	if err != nil {
 		return config.ToolConfig{}
 	}
-	raw, err := os.ReadFile(path) // #nosec G304 -- name is regex-validated, path joins configsPath
-	if err != nil {
-		return config.ToolConfig{}
+	for _, f := range files {
+		if strings.TrimSuffix(filepath.Base(f), ".json") != site {
+			continue
+		}
+		if cfg, err := config.Load(f); err == nil {
+			return cfg.Tools
+		}
 	}
-	cfg, err := config.Parse(raw)
-	if err != nil {
-		return config.ToolConfig{}
-	}
-	return cfg.Tools
+	return config.ToolConfig{}
 }
 
 func (h *handler) renderAll(w http.ResponseWriter, r *http.Request) {
